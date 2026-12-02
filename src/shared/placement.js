@@ -30,6 +30,10 @@ var Placement = (function () {
     'Algebra I': ['alg1'],
     'Geometry': ['alg1', 'geo'],
     'Algebra II': ['alg1', 'alg2'],
+    // Integrated Math I-III cover Algebra I, Geometry and Algebra II between them.
+    'Integrated Math I': ['alg1'],
+    'Integrated Math II': ['alg1', 'geo'],
+    'Integrated Math III': ['alg1', 'geo', 'alg2'],
     'Pre-Calculus': ['alg1', 'geo', 'alg2', 'pre'],
     'Calculus': ['alg1', 'geo', 'alg2', 'calc'],
     'AP Calculus AB': ['alg1', 'geo', 'alg2', 'pre', 'calc'],
@@ -61,6 +65,10 @@ var Placement = (function () {
     else if (label === 'Algebra II' && done.has('geo')) note = 'Geometry and Algebra II can go in either order, so Algebra II is next.';
     if (std && e < std) note = (note ? note + ' ' : '') + 'That’s a step ahead of our usual path.';
     if (std && e > std) { review = true; note = 'That’s a little behind our usual path, so we’ll talk through how to fit in the rest of the sequence.'; }
+    if (!o.not_taken && /^Integrated Math/.test(o.course || '')) {
+      review = true;
+      note = (note ? note + ' ' : '') + 'We’ll confirm how your student’s integrated math lines up with our courses.';
+    }
     return item('Math', label, note, review);
   }
 

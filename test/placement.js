@@ -32,6 +32,13 @@ assert(get(pv, 'Math').review, 'behind our usual path is flagged'); ok('a year b
 pv = buildPreview(rec(9, [skip('Math')].map(s => ({ ...s, completed_courses: ['Algebra I', 'Geometry'] }))));
 assert.equal(get(pv, 'Math').label, 'Algebra II'); assert(get(pv, 'Math').review); ok('not taking math now: uses finished list, flagged to confirm');
 
+pv = buildPreview(rec(9, [subj('Math', 'Integrated Math I')]));
+assert.equal(get(pv, 'Math').label, 'Geometry'); assert(get(pv, 'Math').review && /integrated/.test(get(pv, 'Math').note)); ok('Integrated Math I -> Geometry, flagged to confirm');
+pv = buildPreview(rec(10, [subj('Math', 'Integrated Math III')]));
+assert.equal(get(pv, 'Math').label, 'Pre-Calculus'); assert(get(pv, 'Math').review); ok('Integrated Math III -> Pre-Calculus, flagged to confirm');
+pv = buildPreview(rec(9, [subj('Math', 'Integrated Math II', { completed_courses: ['Algebra II'] })]));
+assert.equal(get(pv, 'Math').label, 'Pre-Calculus'); ok('Integrated Math II plus Algebra II -> Pre-Calculus');
+
 // --- Science: any order -----------------------------------------------------------------------
 pv = buildPreview(rec(9, [subj('Science', 'Biology')]));
 assert.equal(get(pv, 'Science').label, 'Chemistry'); ok('Biology -> Chemistry');

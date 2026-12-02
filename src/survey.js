@@ -13,7 +13,7 @@ const API_URL = window.WW_API_URL || '';
 
 const SUBJECTS = {
   "English": ["English 8", "English 9", "English 10", "English 11", "English 12", "AP Language", "AP Literature"],
-  "Math": ["Pre-Algebra", "Algebra I", "Geometry", "Algebra II", "Pre-Calculus", "Calculus", "AP Calculus AB", "AP Calculus BC", "Statistics", "AP Statistics"],
+  "Math": ["Pre-Algebra", "Algebra I", "Geometry", "Algebra II", "Integrated Math I", "Integrated Math II", "Integrated Math III", "Pre-Calculus", "Calculus", "AP Calculus AB", "AP Calculus BC", "Statistics", "AP Statistics"],
   "Science": ["Physical Science", "Earth Science", "Biology", "Chemistry", "Physics", "Environmental Science", "AP Biology", "AP Chemistry", "AP Physics"],
   "History": ["World History", "Modern World History", "U.S. History I", "U.S. History II", "Civics", "AP U.S. History", "AP World History", "Psychology"],
   "World language": ["Spanish", "French", "Latin", "Mandarin", "Portuguese"]
@@ -23,17 +23,21 @@ const LANG_LEVELS = ["Level I", "Level II", "Level III", "Level IV", "Level V"];
 const GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D", "F", "Pass"];
 
 // Fallback if /schools.json can't load (it is same-origin and precached by the page load).
+// Current 8th graders pick from the middle schools that feed the high schools on our list;
+// everyone else picks from the high schools. The high-school lists are a fallback if schools.json
+// can't load; the middle-school lists only come from schools.json.
 let SCHOOLS = {
-  "Public": ["Norwood High School", "Westwood High School", "Dedham High School", "Walpole High School", "Canton High School", "Sharon High School", "Needham High School", "Medfield High School", "Dover-Sherborn High School", "Milton High School", "Foxborough High School", "Stoughton High School", "Blue Hills Regional Technical"],
-  "Private": ["Xaverian Brothers", "Ursuline Academy", "Archbishop Williams", "Noble and Greenough", "Milton Academy", "Dana Hall", "Al-Noor Academy", "Thayer Academy"],
-  "Other": ["Homeschool", "Another school"]
+  high: { "Public": ["Norwood High School", "Westwood High School", "Dedham High School", "Walpole High School", "Canton High School", "Sharon High School", "Needham High School", "Medfield High School", "Dover-Sherborn High School", "Milton High School", "Foxborough High School", "Stoughton High School", "Blue Hills Regional Technical"], "Private": ["Xaverian Brothers", "Ursuline Academy", "Archbishop Williams", "Noble and Greenough", "Milton Academy", "Dana Hall", "Al-Noor Academy", "Thayer Academy"] },
+  middle: { "Public": [], "Private": [] }
 };
+const OTHER_SCHOOLS = ["Homeschool", "Another school"];
 fetch('schools.json', { credentials: 'omit' }).then(r => r.ok ? r.json() : null).then(list => {
   if (!Array.isArray(list)) return;
-  const g = { "Public": [], "Private": [], "Other": [] };
-  list.forEach(s => (s.type === 'public' ? g.Public : s.type === 'private' ? g.Private : g.Other).push(s.name));
-  if (g.Public.length && g.Private.length) { SCHOOLS = g; render(); }
+  const g = { high: { "Public": [], "Private": [] }, middle: { "Public": [], "Private": [] } };
+  list.forEach(x => { if (x.type !== 'public' && x.type !== 'private') return; g[x.level === 'middle' ? 'middle' : 'high'][x.type === 'public' ? 'Public' : 'Private'].push(x.name); });
+  if (g.high.Public.length) { SCHOOLS = g; render(); }
 }).catch(() => {});
+function schoolGroups() { return Object.assign({}, SCHOOLS[st.grade === 8 ? 'middle' : 'high'], { "Other": OTHER_SCHOOLS }); }
 
 const fresh = () => ({ grade: null, years: {}, school: null, schoolOther: "",
   c: { parent: "", email: "", phone: "", student: "" }, consent: false, step: 0, open: {}, nudge: {}, sending: false, done: false });
@@ -72,7 +76,8 @@ function render(anim) {
     h += `<button class="linkbtn" data-act="addextra" data-g="${g}">+ Add another class (elective, arts, or anything else)</button>`;
   } else if (k === "school") {
     h = `<h2>Where does your student go now?</h2><p class="lede">So we know who we’ll coordinate with about records and placement.</p>`;
-    for (const [grp, list] of Object.entries(SCHOOLS)) {
+    for (const [grp, list] of Object.entries(schoolGroups())) {
+      if (!list.length) continue;
       h += `<div class="subj" style="border:0;padding:0;background:none"><div class="q" style="margin-top:6px">${grp === "Other" ? "Something else" : grp + " schools"}</div><div class="chips">` +
         list.map(n => `<button class="chip ${st.school === n ? 'on' : ''}" data-act="school" data-v="${esc(n)}">${esc(n)}</button>`).join('') + `</div></div>`;
     }
@@ -134,12 +139,8 @@ const SCI_DONE = ["Biology", "Chemistry", "Physics"];
 function doneOpts(s, o) {
   if (!o.skip && !o.course) return null;
   const c = o.skip ? '' : o.course;
-  if (s === "Math") {
-    if (c === "Geometry") return { q: "Has your student already taken Algebra II?", opts: ["Algebra II"] };
-    if (c === "Algebra II") return { q: "Has your student already taken Geometry?", opts: ["Geometry"] };
-    if (["Pre-Algebra", "Algebra I", "Pre-Calculus", "Calculus", "AP Calculus AB", "AP Calculus BC"].includes(c)) return null;
-    return { q: "Which of these has your student already finished?", opts: MATH_DONE };
-  }
+  // Always ask, like science: courses can come in different orders, and it confirms the path.
+  if (s === "Math") return { q: "Which of these has your student already finished?", opts: MATH_DONE.filter(x => x !== c) };
   if (s === "Science") {
     const base = { "Biology": "Biology", "AP Biology": "Biology", "Chemistry": "Chemistry", "AP Chemistry": "Chemistry", "Physics": "Physics", "AP Physics": "Physics" }[c];
     return { q: "Which of these has your student already taken?", opts: base ? SCI_DONE.filter(x => x !== base) : SCI_DONE };
@@ -279,6 +280,8 @@ function setGrade(nv) {
     st.open = {}; st.nudge = {};
   }
   st.grade = nv;
+  // Switching between 8th grade and high school changes the school list; drop a choice that no longer applies.
+  if (st.school && !Object.values(schoolGroups()).some(l => l.includes(st.school))) { st.school = null; st.schoolOther = ""; }
 }
 
 function err(m) { const el = document.getElementById('err'); if (el) el.textContent = m; }

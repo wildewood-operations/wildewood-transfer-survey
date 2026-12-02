@@ -93,7 +93,10 @@ const labels = ['Norwood High School', 'Westwood High School', 'Dedham High Scho
   'Homeschool', 'Another school'];
 const data = JSON.parse(read('data/schools.json'));
 if (data.schools.length !== labels.length) throw new Error('schools.json length mismatch');
-write('docs/survey/schools.json', JSON.stringify(data.schools.map((s, i) => ({ name: labels[i], type: s.type }))));
+// Current 8th graders see middle schools (data/middle-schools.json) instead of high schools.
+const middle = JSON.parse(read('data/middle-schools.json')).schools;
+write('docs/survey/schools.json', JSON.stringify(data.schools.map((s, i) => ({ name: labels[i], type: s.type, level: 'high' }))
+  .concat(middle.map(m => ({ name: m.name, type: m.type, level: 'middle' })))));
 
 // ---- Placeholder home (replace with Ring by Ring) ---------------------------------------
 if (!fs.existsSync(path.join(root, 'docs/index.html')) || read('docs/index.html').includes('data-placeholder="ring-by-ring"')) {

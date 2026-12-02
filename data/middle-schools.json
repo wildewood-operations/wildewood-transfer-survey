@@ -1,0 +1,210 @@
+{
+  "generated": "2026-12-01",
+  "note": "Schools a current 8th grader may attend: middle schools feeding the listed public high schools, plus the listed private schools that enroll grade 8. Chip label in name; official name and source kept for the team.",
+  "schools": [
+    {
+      "name": "Coakley Middle School",
+      "official_name": "Dr. Philip O. Coakley Middle School",
+      "type": "public",
+      "town": "Norwood",
+      "grades": "6-8",
+      "feeds": "Norwood High School",
+      "source_url": "https://www.norwood.k12.ma.us/cms/supply-lists",
+      "needs_review": false,
+      "notes": "District site refers to it as Coakley Middle School; grade 6-8 supply lists and grade 8 events confirm the span. Formerly Norwood Junior High South."
+    },
+    {
+      "name": "Thurston Middle School",
+      "official_name": "Thurston Middle School",
+      "type": "public",
+      "town": "Westwood",
+      "grades": "6-8",
+      "feeds": "Westwood High School",
+      "source_url": "https://www.westwood.k12.ma.us/o/tms/",
+      "needs_review": false,
+      "notes": "NCES name: E W Thurston Middle. Grade span inferred from official course pages (Grade 6-8 math) and confirmed by NCES."
+    },
+    {
+      "name": "Dedham Middle School",
+      "official_name": "Dedham Middle School",
+      "type": "public",
+      "town": "Dedham",
+      "grades": "6-8",
+      "feeds": "Dedham High School",
+      "source_url": "https://dms.dedham.k12.ma.us/",
+      "needs_review": false,
+      "notes": null
+    },
+    {
+      "name": "Walpole Middle School",
+      "official_name": "Walpole Middle School",
+      "type": "public",
+      "town": "Walpole",
+      "grades": "6-8",
+      "feeds": "Walpole High School",
+      "source_url": "https://www.walpole.k12.ma.us/o/wms/",
+      "needs_review": false,
+      "notes": "Bird Middle School and Eleanor N. Johnson Middle School were merged into the new Walpole Middle School (625 Washington St, East Walpole), which opened for 2024-2025. Old /o/bms and /o/jms pages still exist on the district site but are legacy. Grade span from WMS grade 6 and grade 7-8 events plus building project pages."
+    },
+    {
+      "name": "Galvin Middle School",
+      "official_name": "William H. Galvin Middle School",
+      "type": "public",
+      "town": "Canton",
+      "grades": "6-8",
+      "feeds": "Canton High School",
+      "source_url": "https://www.cantonma.org/gms/departments/world-languages",
+      "needs_review": false,
+      "notes": "Official site domain is cantonma.org/gms. Grades 6-8 per official calendar and department pages; NCES agrees."
+    },
+    {
+      "name": "Sharon Middle School",
+      "official_name": "Sharon Middle School",
+      "type": "public",
+      "town": "Sharon",
+      "grades": "6-8",
+      "feeds": "Sharon High School",
+      "source_url": "https://ms.sharonschools.net/en/our-school-b4083bcc",
+      "needs_review": false,
+      "notes": null
+    },
+    {
+      "name": "Pollard Middle School",
+      "official_name": "Pollard Middle School",
+      "type": "public",
+      "town": "Needham",
+      "grades": "7-8",
+      "feeds": "Needham High School",
+      "source_url": "https://needham.k12.ma.us/departments/student_support_services/guidance_department_k-12/middle_school_guidance",
+      "needs_review": false,
+      "notes": "High Rock School (grade 6 only) excluded. A Pollard rebuild as a 6-8 school is planned but not yet in effect."
+    },
+    {
+      "name": "Blake Middle School",
+      "official_name": "Thomas A. Blake Middle School",
+      "type": "public",
+      "town": "Medfield",
+      "grades": "6-8",
+      "feeds": "Medfield High School",
+      "source_url": "https://www.medfield.net/o/thomas-blake-middle-school",
+      "needs_review": false,
+      "notes": "District site is medfield.net. Grade span from NCES and directories; official page fetched only partially."
+    },
+    {
+      "name": "Dover-Sherborn Middle School",
+      "official_name": "Dover-Sherborn Regional Middle School",
+      "type": "public",
+      "town": "Dover",
+      "grades": "6-8",
+      "feeds": "Dover-Sherborn High School",
+      "source_url": "https://ms.doversherborn.org/about",
+      "needs_review": false,
+      "notes": "Official site also uses 'Dover Sherborn Middle School'. About page states grades six through eight; serves Dover and Sherborn."
+    },
+    {
+      "name": "Pierce Middle School",
+      "official_name": "Charles S. Pierce Middle School",
+      "type": "public",
+      "town": "Milton",
+      "grades": "6-8",
+      "feeds": "Milton High School",
+      "source_url": "https://miltonps.org/o/pms/page/about-pierce-middle-school",
+      "needs_review": true,
+      "notes": "Official page title says 'Pierce Middle School'; full name and 6-8 span come from NCES and directories because the official page text was truncated."
+    },
+    {
+      "name": "Ahern Middle School",
+      "official_name": "John J. Ahern Middle School",
+      "type": "public",
+      "town": "Foxborough",
+      "grades": "5-8",
+      "feeds": "Foxborough High School",
+      "source_url": "https://www.foxborough.k12.ma.us/district_information",
+      "needs_review": false,
+      "notes": "Ahern serves grades 5-8, not 6-8 (district enrollment table; school site ahern.foxborough.k12.ma.us)."
+    },
+    {
+      "name": "O'Donnell Middle School",
+      "official_name": "O'Donnell Middle School",
+      "type": "public",
+      "town": "Stoughton",
+      "grades": "6-8",
+      "feeds": "Stoughton High School",
+      "source_url": "https://oms.stoughtonschools.org/",
+      "needs_review": true,
+      "notes": "Name from official site title (full name Dr. Robert G. O'Donnell Middle School). Grades 6-8 from NCES and directories; official page text was truncated."
+    },
+    {
+      "name": "Xaverian Brothers",
+      "official_name": "Francis Xavier Division",
+      "type": "private",
+      "grades": "7-12",
+      "source_url": "https://www.xbhs.com/about/fast-facts",
+      "needs_review": false,
+      "notes": "Official site: boys' school grades 7-12; separate stats for 'the Francis Xavier Division' vs Grades 9-12. Admissions has a Grade 7-8 apply page."
+    },
+    {
+      "name": "Ursuline Academy",
+      "official_name": "Ursuline Academy (Dedham)",
+      "type": "private",
+      "grades": "7-12",
+      "source_url": "https://www.ursulineacademy.net/about/fast-facts",
+      "needs_review": true,
+      "notes": "Official site confirms girls' grades 7-12 but pages fetched do not name the grade 7-8 division (third-party sources say 'Junior High'). Division name unconfirmed."
+    },
+    {
+      "name": "Archbishop Williams",
+      "official_name": "Middle School",
+      "type": "private",
+      "grades": "7-12",
+      "source_url": "https://www.awhs.org/academics/grades-7-8-academic-overview",
+      "needs_review": true,
+      "notes": "Official site (awhs.org) returned 403. Search listing shows an official 'Grades 7 & 8 Academic Overview' page; secondary sources say Middle School program (grades 7-8) added 2014. Not confirmed on an official page."
+    },
+    {
+      "name": "Noble and Greenough",
+      "official_name": "Middle School",
+      "type": "private",
+      "grades": "7-12",
+      "source_url": "https://www.nobles.edu",
+      "needs_review": false,
+      "notes": "Official homepage: day and 5-day boarding school for grades 7-12 with Middle School and Upper School divisions; grade ranges per division not stated on the homepage (Middle School = 7-8 inferred). Middle School subpage redirected to a staging domain and was not followed."
+    },
+    {
+      "name": "Milton Academy",
+      "official_name": "Milton Academy Middle School",
+      "type": "private",
+      "grades": "K-12",
+      "source_url": "https://www.milton.edu/k8/middle-school/",
+      "needs_review": true,
+      "notes": "Official site returned 403. Search results from milton.edu indicate Middle School covers grades 6-8 (no grade 8 applications accepted). Not confirmed by direct fetch."
+    },
+    {
+      "name": "Dana Hall",
+      "official_name": "Middle School",
+      "type": "private",
+      "grades": "5-12",
+      "source_url": "https://www.danahall.org",
+      "needs_review": true,
+      "notes": "Official site returned 403. Secondary sources (school viewbook on issuu, directories) indicate girls' grades 5-12 with a Middle School for grades 5-8."
+    },
+    {
+      "name": "Al-Noor Academy",
+      "official_name": "Al-Noor Academy (Mansfield)",
+      "type": "private",
+      "grades": "6-12",
+      "source_url": "https://www.alnooracademy.org",
+      "needs_review": true,
+      "notes": "Official site blocked automated access (403). Third-party directories/NEASC list grades 6-12 (some list PK-12); division name unknown."
+    },
+    {
+      "name": "Thayer Academy",
+      "official_name": "Thayer Academy Middle School",
+      "type": "private",
+      "grades": "5-12",
+      "source_url": "https://www.thayer.org",
+      "needs_review": true,
+      "notes": "Official site returned 403. Secondary sources say Middle School serves grades 5-8 within a grades 5-12 school."
+    }
+  ]
+}

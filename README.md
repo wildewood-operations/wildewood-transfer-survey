@@ -21,7 +21,8 @@ Wildewood Secondary School's transfer survey. A parent answers one short page ab
 | `src/shared/validate.js`, `src/shared/reply.js` | Server-side checks; the "hear back by" date. |
 | `src/apps-script/Code.js` | Saving to the Sheet, emails, spam protection, settings. |
 | `site.config.json` | The Apps Script web-app address the survey posts to. |
-| `data/schools.json` | Researched local school directory (19 of 21 entries still `needs_review`). |
+| `data/schools.json` | Researched local high school directory (19 of 21 entries still `needs_review`). |
+| `data/middle-schools.json` | What current 8th graders see instead: the 12 middle schools feeding our listed public high schools (Blue Hills has none), plus the 8 private schools, which all enroll grade 8. Official names and sources kept for the team. |
 
 ## Build, preview, test (needs only Node.js)
 ```bash
@@ -63,7 +64,7 @@ The local preview runs the real `apps-script/Code.gs` in a sandbox and prints em
 
 ## Placement rules (`src/shared/placement.js`)
 Placement is by **sequence, not grade**: the next course is the next one the student hasn't finished.
-- **Math (decided):** Algebra I, then Geometry and Algebra II in either order, then Pre-Calculus, then AP Calculus AB. *Assumption: AP Calculus AB follows Pre-Calculus.*
+- **Math (decided):** Algebra I, then Geometry and Algebra II in either order, then Pre-Calculus, then AP Calculus AB. Every family is asked which of Algebra I, Geometry, Algebra II and Pre-Calculus are already finished. Integrated Math I, II and III count as Algebra I, Geometry and Algebra II, and are flagged for the team to confirm. *Assumption: AP Calculus AB follows Pre-Calculus.*
 - **Science:** Biology, Chemistry, Physics in any order, then Environmental Science.
 - **English (decided):** by grade; AP Language replaces English 11 and AP Literature replaces English 12 for students in AP English now, or Honors with A-/B+ or better.
 - **Spanish:** I, II, III; none in grade 12. Other languages are flagged for a conversation.
