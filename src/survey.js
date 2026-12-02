@@ -108,6 +108,8 @@ function render(anim) {
       <tr><td>Current school</td><td>${esc(st.school === "Another school" ? st.schoolOther : st.school) || '—'}</td></tr>
       <tr><td>Student</td><td>${esc(st.c.student)}</td></tr>
       <tr><td>Parent or guardian</td><td>${esc(st.c.parent)}<br>${esc(st.c.email)}${st.c.phone ? '<br>' + esc(st.c.phone) : ''}</td></tr></table></div></div>`;
+    // The first look is calculated right here in the browser, so families see it before sending.
+    h += previewHtml(localPreview(), st.c.student.trim().split(/\s+/)[0] || 'your student');
   }
   h += `<div class="err" id="err" role="alert"></div>`;
   if (k === "review" || k === "contact") h += `<p class="legal">Wildewood Secondary School admits students of any race, color, and national or ethnic origin.</p>`;
@@ -350,6 +352,11 @@ async function finish() {
   else err(body.error || "Something went wrong on our end. Please try again in a moment. Your answers are still here.");
 }
 
+// Same rules as the Apps Script (placement.js is loaded before this file).
+function localPreview() {
+  try { return typeof Placement !== 'undefined' && st.grade !== null ? Placement.buildPreview(buildRecord()) : null; } catch (_) { return null; }
+}
+
 function previewHtml(pv, kid) {
   if (!pv || !Array.isArray(pv.items)) return '';
   return `<div class="review preview"><h3>A first look at ${esc(kid)}’s year at Wildewood</h3>
@@ -373,7 +380,7 @@ function showThanks(body) {
   app.innerHTML = `<div class="finished fade"><div class="mark" aria-hidden="true">✓</div>
     <h2>Thank you, ${esc(first)}!</h2>
     <p class="lede">We received ${esc(kid)}’s information. A member of the Wildewood team will review it and email you a placement preview.${when}</p>
-    ${previewHtml(body && body.preview, kid)}
+    ${previewHtml((body && body.preview) || localPreview(), kid)}
     <p class="lede" style="margin-top:22px">A confirmation, with this first look, is on its way to your inbox. In the meantime, applications for our founding class are due <strong>February 1, 2027</strong>.</p>
     <button class="btn" data-act="again" style="margin-top:8px">Tell us about another student</button></div>`;
   window.scrollTo(0, 0);
