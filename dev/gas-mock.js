@@ -49,6 +49,8 @@ function createGas(opts = {}) {
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
     Session: { getEffectiveUser: () => ({ getEmail: () => owner }) },
     Utilities: {
+      base64Decode: value => Array.from(Buffer.from(value, 'base64')),
+      newBlob: (bytes, mimeType, name) => ({ bytes, mimeType, name }),
       getUuid: () => crypto.randomUUID(),
       formatDate: (d, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d)   // only yyyy-MM-dd is used
     }

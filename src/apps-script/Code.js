@@ -11,6 +11,7 @@ var SETTINGS = {
   FROM_NAME: 'Wildewood Secondary School',      // display name on emails (sent from your account)
   CC: 'info@wildewoodschool.org',               // family confirmations are cc'd here
   REPLY_TO: 'info@wildewoodschool.org',         // family replies go here
+  ADMISSIONS_URL: 'https://www.wildewoodsecondaryschool.org/admissions',
   APPLICATION_DEADLINE: 'February 1, 2027',
   REPLY_BY_DATE: '2026-12-14',                  // "hear from us by Monday, December 14"; hidden once passed
   REPLY_BUSINESS_DAYS: null,                    // used after REPLY_BY_DATE passes; null = "soon"
@@ -142,30 +143,59 @@ function replyLine_() {
   return 'We’ll be in touch soon.';
 }
 
+
+function emailLogo_() {
+  return { wildewoodLogo: Utilities.newBlob(Utilities.base64Decode(EMAIL_LOGO_B64), 'image/png', 'wildewood-secondary-school.png') };
+}
+function emailCard_(body) {
+  return '<div style="background:#f5f0eb;padding:18px 10px;color:#37433d;font:14px/1.58 Arial,Helvetica,sans-serif">' +
+    '<table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:560px;background:#ffffff;border:1px solid #e8e0d8;border-radius:12px">' +
+    '<tr><td style="padding:16px 24px 14px;border-bottom:1px solid #e7ece6;border-top:3px solid #2d6a4f;border-radius:11px 11px 0 0">' +
+    '<img src="cid:wildewoodLogo" width="192" alt="Wildewood Secondary School" style="display:block;width:192px;max-width:100%;height:auto;color:#2d6a4f;font-weight:600"></td></tr>' +
+    '<tr><td style="padding:20px 24px 23px">' + body + '</td></tr></table></div>';
+}
+function emailHeading_(label) {
+  return '<h2 style="font-size:15px;font-weight:600;margin:0 0 5px;color:#315846">' + esc_(label) + '</h2>';
+}
+function emailButton_(label, link) {
+  return '<a href="' + esc_(link) + '" style="display:inline-block;background:#2d6a4f;color:#ffffff;font-weight:600;font-size:13px;text-decoration:none;padding:9px 14px;border-radius:6px">' + esc_(label) + '</a>';
+}
+
 function familyEmail_(rec) {
   var first = oneLine_(rec.parent_name).split(/\s+/)[0] || 'there';
   var kid = oneLine_(rec.student_name).split(/\s+/)[0] || 'your student';
   var pv = rec.placement_preview;
-  var body = 'We received ' + kid + '’s information. A member of the Wildewood team will review it and email you a placement preview. ' + replyLine_() +
-    '\n\nIn the meantime, applications for our founding class are due ' + SETTINGS.APPLICATION_DEADLINE + '.';
-  var lines = pv.items.map(function (i) { return '  • ' + i.subject + ': ' + i.label + (i.review ? ' (we’ll confirm)' : ''); });
-  var look = 'A first look at ' + kid + '’s year at Wildewood (grade ' + pv.entering_grade + '), based on what you told us. We’ll confirm everything when we review your student’s records:\n' +
-    lines.join('\n') + '\n  • Also: ' + pv.also.join('; ');
+  var next = 'Our team will review what you shared and follow up to confirm placement. ' + replyLine_();
+  var apply = 'Applications for our founding class are due ' + SETTINGS.APPLICATION_DEADLINE + '.';
+  var intro = 'Here’s a first look at what grade ' + pv.entering_grade + ' could look like for ' + kid + '. These are suggestions, not final placements.';
+  var lines = pv.items.map(function (i) { return '  • ' + i.subject + ': ' + i.label + (i.review ? ' (we’ll confirm together)' : ''); });
+  var rows = pv.items.map(function (i) {
+    return '<tr><th scope="row" align="left" style="padding:10px 8px 10px 0;border-bottom:1px solid #e8e0d8;font-size:13px;font-weight:600;color:#315846;vertical-align:top">' + esc_(i.subject) +
+      '</th><td style="padding:10px 0;border-bottom:1px solid #e8e0d8;font-size:13px;vertical-align:top">' + esc_(i.label) +
+      (i.review ? '<br><span style="font-size:12px;color:#59635d">We’ll confirm together</span>' : '') + '</td></tr>';
+  }).join('');
+  var html = emailCard_(
+    '<h1 style="font-size:21px;font-weight:500;line-height:1.3;margin:0 0 9px;color:#293a31">Thanks, ' + esc_(first) + '!</h1>' +
+    '<p style="margin:0 0 17px">We received your transfer survey. ' + esc_(intro) + '</p>' +
+    emailHeading_('Your student’s first look') +
+    '<table aria-label="Suggested courses" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse">' + rows + '</table>' +
+    '<p style="margin:11px 0 18px;font-size:13px"><strong>Also:</strong> ' + esc_(pv.also.join('; ')) + '</p>' +
+    emailHeading_('What happens next') +
+    '<p style="margin:0 0 12px">' + esc_(next) + '</p><p style="margin:0 0 10px;font-size:13px">' + esc_(apply) + '</p>' +
+    emailButton_('See admissions and how to apply', SETTINGS.ADMISSIONS_URL) +
+    '<p style="margin:19px 0 0;font-size:12px;color:#59635d">Wildewood Secondary School<br>68 Vanderbilt Avenue, Norwood, MA</p>');
   return {
     to: rec.parent_email,
     cc: SETTINGS.CC,
     replyTo: SETTINGS.REPLY_TO,
     name: SETTINGS.FROM_NAME,
     subject: 'We received your information | Wildewood Secondary School',
-    body: 'Thank you, ' + first + '!\n\n' + body + '\n\n' + look + '\n\nWildewood Secondary School\n68 Vanderbilt Avenue, Norwood, MA',
-    htmlBody: '<div style="font-family:Raleway,Helvetica,Arial,sans-serif;color:#3D4A40;max-width:560px">' +
-      '<h2 style="font-family:Georgia,serif;color:#1F2A22">Thank you, ' + esc_(first) + '!</h2>' +
-      '<p>' + esc_(body).replace(/\n\n/g, '</p><p>') + '</p>' +
-      '<h3 style="font-family:Georgia,serif;color:#1F2A22">A first look at ' + esc_(kid) + '’s year (grade ' + pv.entering_grade + ')</h3>' +
-      '<p style="font-size:14px">Based on what you told us. We’ll confirm everything when we review your student’s records.</p><ul>' +
-      pv.items.map(function (i) { return '<li><strong>' + esc_(i.subject) + ':</strong> ' + esc_(i.label) + (i.review ? ' <em>(we’ll confirm)</em>' : '') + '</li>'; }).join('') +
-      '<li><strong>Also:</strong> ' + esc_(pv.also.join('; ')) + '</li></ul>' +
-      '<p>Wildewood Secondary School<br>68 Vanderbilt Avenue, Norwood, MA</p></div>'
+    body: 'Thanks, ' + first + '!\n\nWe received your transfer survey. ' + intro + '\n\nYour student’s first look:\n' +
+      lines.join('\n') + '\n  • Also: ' + pv.also.join('; ') + '\n\nWhat happens next\n' + next +
+      '\n\n' + apply + '\nSee admissions and how to apply: ' + SETTINGS.ADMISSIONS_URL +
+      '\n\nWildewood Secondary School\n68 Vanderbilt Avenue, Norwood, MA',
+    htmlBody: html,
+    inlineImages: emailLogo_()
   };
 }
 
@@ -183,14 +213,39 @@ function ownerEmail_(rec, sheet, row, to) {
     'First look shown to the family (grade ' + pv.entering_grade + ')' + (pv.needs_review ? ' - NEEDS REVIEW' : '') + ':'
   ].concat(pv.items.map(function (i) { return '  ' + (i.review ? '[review] ' : '') + i.subject + ': ' + oneLine_(i.label) + (i.note ? ' (' + oneLine_(i.note) + ')' : ''); }))
    .concat(['', 'This year’s classes (self-reported):', classesText_(rec), '', 'Open the row: ' + link]);
+  var detailRows = lines.slice(0, 5).map(function (value) {
+    var separator = value.indexOf(': ');
+    return '<tr><th scope="row" align="left" style="padding:6px 10px 6px 0;color:#315846;font-weight:600;font-size:13px;vertical-align:top">' +
+      esc_(value.slice(0, separator)) + '</th><td style="padding:6px 0;font-size:13px;word-break:break-word;vertical-align:top">' +
+      esc_(value.slice(separator + 2)) + '</td></tr>';
+  }).join('');
+  var courseRows = pv.items.map(function (i) {
+    return '<li style="margin:0 0 5px"><strong>' + esc_(i.subject) + ':</strong> ' + esc_(i.label) +
+      (i.review ? ' <span style="color:#59635d">(confirm with family)</span>' : '') +
+      (i.note ? '<br><span style="font-size:12px;color:#59635d">' + esc_(oneLine_(i.note)) + '</span>' : '') + '</li>';
+  }).join('');
+  var submittedCourses = classesText_(rec).split('\n').filter(Boolean).map(function (line) {
+    return '<li style="margin:0 0 4px">' + esc_(line) + '</li>';
+  }).join('');
+  var staffHtml = emailCard_(
+    '<p style="font-size:12px;color:#59635d;margin:0 0 4px">Staff notification</p>' +
+    '<h1 style="font-size:21px;font-weight:500;line-height:1.3;margin:0 0 11px;color:#293a31">New transfer survey</h1>' +
+    (pv.needs_review ? '<p style="display:inline-block;margin:0 0 10px;padding:3px 9px;background:#ecf2ea;color:#315846;border-radius:4px;font-size:12px">Placement to confirm</p>' : '') +
+    '<table aria-label="Submission details" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin:0 0 15px">' + detailRows + '</table>' +
+    emailHeading_('First look shown to the family') +
+    '<ul style="font-size:13px;margin:0 0 14px;padding-left:19px">' + courseRows + '</ul>' +
+    emailHeading_('Current classes, self-reported') +
+    (submittedCourses ? '<ul style="font-size:13px;margin:0 0 15px;padding-left:19px">' + submittedCourses + '</ul>' : '<p style="margin:0 0 15px">None listed.</p>') +
+    emailButton_('Open submission in Google Sheets', link) +
+    '<p style="font-size:12px;color:#59635d;margin:8px 0 0">Requires access to the private submissions Sheet.</p>');
   return {
     to: to.join(','),
     cc: SETTINGS.CC,
     name: SETTINGS.FROM_NAME + ' survey',
     subject: 'New transfer survey: ' + oneLine_(rec.student_name) + ' (grade ' + rec.current_grade + ')' + (pv.needs_review ? ' - needs review' : ''),
     body: lines.join('\n'),
-    htmlBody: '<div style="font-family:Raleway,Helvetica,Arial,sans-serif;color:#3D4A40"><pre style="font-family:inherit;white-space:pre-wrap">' + esc_(lines.slice(0, -1).join('\n')) +
-      '</pre><p><a href="' + esc_(link) + '" style="background:#3E6B47;color:#fff;padding:10px 20px;border-radius:99px;text-decoration:none">Open the row</a></p></div>'
+    htmlBody: staffHtml,
+    inlineImages: emailLogo_()
   };
 }
 

@@ -38,9 +38,20 @@ const fam = gas.state.emails.find(m => m.to === 'pat@example.com');
 assert.equal(team.to, 'shay@example.org'); assert.equal(team.cc, 'info@wildewoodschool.org'); assert(/#gid=123&range=A2$/.test(team.body.trim())); ok('team email goes to the script owner, copies info@, and links to the exact row');
 assert.equal(fam.cc, 'info@wildewoodschool.org'); assert.equal(fam.replyTo, 'info@wildewoodschool.org'); assert.equal(fam.name, 'Wildewood Secondary School'); ok('family email: cc and reply-to info@wildewoodschool.org');
 assert(fam.body.includes('February 1, 2027') && /first look/i.test(fam.body) && fam.body.includes('Math: Algebra II')); ok('family email repeats the first look and deadline');
+assert(fam.body.includes('https://www.wildewoodsecondaryschool.org/admissions')); assert(fam.htmlBody.includes('See admissions and how to apply')); ok('family confirmation links to official admissions in both formats');
 const rb = Reply.replyInfo({ replyByDate: '2026-12-14' });
 assert.equal(r.replyBy, rb.by); if (rb.by) assert(fam.body.includes('by Monday, December 14')); ok('reply-by date matches today’s rule (' + (rb.by || 'date passed') + ')');
 assert(!/transcript/i.test(fam.body + team.body)); ok('no mention of transcripts in emails');
+
+for (const message of [team, fam]) {
+  assert(message.htmlBody.includes('src="cid:wildewoodLogo"'));
+  assert.equal(message.inlineImages.wildewoodLogo.mimeType, 'image/png');
+  assert.deepEqual(message.inlineImages.wildewoodLogo.bytes.slice(0, 8), [137,80,78,71,13,10,26,10]);
+}
+assert(team.htmlBody.includes('Open submission in Google Sheets'));
+assert(!fam.htmlBody.includes('Open submission in Google Sheets'));
+assert(!fam.htmlBody.includes('Current classes, self-reported'));
+ok('both emails have inline school logos and the private row link stays in the staff notice');
 
 // 3. Formula guard
 r = gas.post({ record: recFor(10, { student_name: '=IMPORTXML("http://x","//a")', parent_name: '+Pat' }) });
