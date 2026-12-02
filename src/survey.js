@@ -35,12 +35,12 @@ fetch('schools.json', { credentials: 'omit' }).then(r => r.ok ? r.json() : null)
   if (!Array.isArray(list)) return;
   const g = { high: { "Public": [], "Private": [] }, middle: { "Public": [], "Private": [] } };
   list.forEach(x => { if (x.type !== 'public' && x.type !== 'private') return; g[x.level === 'middle' ? 'middle' : 'high'][x.type === 'public' ? 'Public' : 'Private'].push(x.name); });
-  if (g.high.Public.length) { SCHOOLS = g; render(); }
+  if (g.high.Public.length) { SCHOOLS = g; if (steps()[st.step] === 'school') render(); }
 }).catch(() => {});
 function schoolGroups() { return Object.assign({}, SCHOOLS[st.grade === 8 ? 'middle' : 'high'], { "Other": OTHER_SCHOOLS }); }
 
 const fresh = () => ({ grade: null, years: {}, school: null, schoolOther: "",
-  c: { parent: "", email: "", phone: "", student: "" }, consent: false, step: 0, open: {}, nudge: {}, sending: false, done: false });
+  c: { parent: "", email: "", phone: "", student: "" }, consent: false, step: 0, activeSubject: null, sending: false, done: false });
 let st = fresh();
 const app = document.getElementById('app');
 const esc = t => String(t ?? "").replace(/[&<>"]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
@@ -49,6 +49,8 @@ function yearsList() { return st.grade === null ? [] : [{ g: st.grade, current: 
 function steps() { return ["grade", ...yearsList().map(y => "year:" + y.g), "school", "contact", "review"]; }
 function yr(g) { if (!st.years[g]) st.years[g] = { subj: {}, extras: [] }; return st.years[g]; }
 function sub(g, s) { const y = yr(g); if (!y.subj[s]) y.subj[s] = {}; return y.subj[s]; }
+const subjectNames = Object.keys(SUBJECTS);
+function nextSubject(g) { return subjectNames.find(s => !complete(sub(g, s), s)); }
 
 function render(anim) {
   if (st.done) return;
@@ -67,16 +69,20 @@ function render(anim) {
         `<button class="card big ${st.grade === g ? 'on' : ''}" data-act="grade" data-v="${g}">Grade ${g}<small>${t}</small></button>`).join('') + `</div>`;
   } else if (k.startsWith("year:")) {
     const g = +k.split(':')[1], cur = g === st.grade;
-    h = `<h2>Grade ${g}${cur ? ', this year' : ''}</h2><p class="lede">Tap each class your student is taking now, its level, and their grade so far for the first term or quarter. Your best estimate is fine.</p>`;
-    const done = Object.keys(SUBJECTS).filter(s => { const o = yr(g).subj[s]; return o && complete(o, s); }).length;
-    h += `<p class="tally">${done} of ${Object.keys(SUBJECTS).length} subjects done</p>`;
-    for (const s of Object.keys(SUBJECTS)) {
-      h += subjBlock(g, s, cur);
-      if (s === "History" && g >= 9) h += historyYearsBlock(g);
+    const active = st.activeSubject = st.activeSubject || nextSubject(g) || null;
+    h = `<h2>Grade ${g}${cur ? ', this year' : ''}</h2><p class="lede">Let’s do one subject at a time. If your student isn’t taking a subject, or you’re not sure, say so instead of guessing.</p>`;
+    const done = subjectNames.filter(s => complete(sub(g, s), s)).length;
+    h += `<p class="tally">${done} of ${subjectNames.length} subjects done</p><div class="err" id="err" role="alert"></div>`;
+    if (active) h += subjBlock(g, active);
+    const answered = subjectNames.filter(s => s !== active && complete(sub(g, s), s));
+    if (answered.length) {
+      h += '<p class="hint">Answered subjects</p>';
+      answered.forEach(s => { h += subjectSummary(g, s); });
     }
-    const y = yr(g);
-    y.extras.forEach((e, i) => { h += extraBlock(g, i, e, cur); });
-    h += `<button class="linkbtn" data-act="addextra" data-g="${g}">+ Add another class (elective, arts, or anything else)</button>`;
+    if (!nextSubject(g)) {
+      yr(g).extras.forEach((e, i) => { h += extraBlock(g, i, e, cur); });
+      h += `<button class="linkbtn" data-act="addextra" data-g="${g}">+ Add another class (elective, arts, or anything else)</button>`;
+    }
   } else if (k === "school") {
     h = `<h2>Where does your student go now?</h2><p class="lede">So we know who we’ll coordinate with about records and placement.</p>`;
     for (const [grp, list] of Object.entries(schoolGroups())) {
@@ -100,9 +106,11 @@ function render(anim) {
       const Y = yr(y.g); const rows = [];
       for (const s of Object.keys(SUBJECTS)) {
         const o = Y.subj[s]; if (!o) continue;
-        const fin = o.done && o.done.length ? '<br><small>Also finished: ' + o.done.map(esc).join(', ') + '</small>' : '';
+        if (o.unknown) { rows.push([s, 'Not sure', '', '']); continue; }
+        const fin = o.done && o.done.length ? '<br><small>Also finished: ' + o.done.map(esc).join(', ') + '</small>' :
+          o.doneUnknown ? '<br><small>Past classes: not sure</small>' : '';
         if (o.skip) { rows.push([s, 'Not taken' + fin, '', '']); continue; }
-        if (o.course) rows.push([s, esc(o.course === "Other" ? (o.other || 'Other') : o.course) + (o.lvl ? ' ' + o.lvl : '') + fin, o.level || '', o.grade || '']);
+        if (o.course) rows.push([s, courseLabel(o) + fin, o.level || '', o.grade || '']);
       }
       const hYears = Y.subj.History && Y.subj.History.historyYears;
       if (y.g >= 9 && hYears !== undefined) rows.push(['History credit', hYears === 3 ? '3 or more years' : hYears === 'unknown' ? 'Not sure' : hYears + ' full year(s)', '', '']);
@@ -116,7 +124,7 @@ function render(anim) {
     // The first look is calculated right here in the browser, so families see it before sending.
     h += previewHtml(localPreview(), st.c.student.trim().split(/\s+/)[0] || 'your student');
   }
-  h += `<div class="err" id="err" role="alert"></div>`;
+  if (!k.startsWith("year:")) h += `<div class="err" id="err" role="alert"></div>`;
   if (k === "review" || k === "contact") h += `<p class="legal">Wildewood Secondary School admits students of any race, color, and national or ethnic origin.</p>`;
   app.innerHTML = `<div class="${anim ? 'fade' : ''}">${h}</div>`;
   const cc = document.getElementById('cc'); if (cc) cc.addEventListener('change', () => { st.consent = cc.checked; });
@@ -168,34 +176,24 @@ function doneOpts(s, o) {
   return null;
 }
 function complete(o, s) {
+  if (o.unknown) return true;
+  if (s === "History" && st.grade >= 9 && o.historyYears === undefined) return false;
   const d = doneOpts(s, o), answered = !d || o.doneAnswered;
   if (asksPastPrecalc(s, o) && !o.precalcGrade) return false;
   if (o.skip) return answered;
+  if (o.course === "Other" && !(o.other || "").trim()) return false;
   return !!(o.course && (s === "World language" ? o.lvl : true) && o.level && o.grade) && answered;
 }
 
-const courseLabel = o => esc(o.course === "Other" ? (o.other || 'Other') : o.course) + (o.lvl ? ' ' + o.lvl : '');
+const courseLabel = o => esc(o.course === "Other" ? (o.other || 'Other') : o.course) + (o.lvl === 'unknown' ? ' (level not sure)' : o.lvl ? ' ' + esc(o.lvl) : '');
 const chipH = (on, attrs, label, extra) => `<button class="chip ${extra || ''} ${on ? 'on' : ''}" aria-pressed="${!!on}" ${attrs}>${label}</button>`;
-const joinList = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a[a.length - 1];
-
-// What's unanswered or half-finished on the classes page (used for the gentle "are you sure" nudge).
-function gaps(g) {
-  const un = [], partial = [];
-  for (const s of Object.keys(SUBJECTS)) {
-    const o = yr(g).subj[s];
-    if (!o || (!o.skip && !o.course)) un.push(s);
-    else if (!complete(o, s)) partial.push(s);
-  }
-  yr(g).extras.forEach(e => { if (e.name.trim() && !(e.level && e.grade)) partial.push(e.name.trim()); });
-  return { un, partial };
-}
 
 function historyYearsBlock(g) {
   const value = sub(g, "History").historyYears;
-  return `<div class="subj"><h3>History credit</h3><div class="q">By the end of this school year, how many full years of high school history or social studies will your student have completed?</div>
+  return `<div class="q">By the end of this school year, how many full years of high school history or social studies will your student have completed?</div>
     <p class="hint">Include classes from any school. Count this year’s class only if you expect it to earn a full year of credit.</p><div class="chips">` +
     [[0, 'None'], [1, '1 year'], [2, '2 years'], [3, '3 or more years'], ['unknown', 'Not sure']].map(([n, label]) =>
-      chipH(value === n, `data-act="historyyears" data-g="${g}" data-s="History" data-v="${n}"`, label)).join('') + '</div></div>';
+      chipH(value === n, `data-act="historyyears" data-g="${g}" data-s="History" data-v="${n}"`, label)).join('') + '</div>';
 }
 
 function asksPastPrecalc(s, o) {
@@ -207,7 +205,8 @@ function doneBlock(g, s, o, d) {
   const at = `data-g="${g}" data-s="${s}"`, picked = o.done || [], single = d.opts.length === 1;
   let h = `<div class="q">${d.q}</div><div class="chips">` +
     d.opts.map(c => chipH(picked.includes(c), `data-act="done" ${at} data-v="${c}"`, c)).join('') +
-    chipH(o.doneAnswered && !picked.length, `data-act="donenone" ${at}`, single ? 'Not yet' : 'None of these yet', 'ghost') + `</div>`;
+    chipH(o.doneAnswered && !picked.length && !o.doneUnknown, `data-act="donenone" ${at}`, single ? 'Not yet' : 'None of these yet', 'ghost') +
+    chipH(o.doneUnknown, `data-act="doneunknown" ${at}`, 'I’m not sure', 'ghost') + `</div>`;
   h += s === "History"
     ? `<p class="hint">This helps us suggest the next history class based on what your student has already completed.</p>`
     : s === "English" ? `<p class="hint">This helps us avoid suggesting a class your student has already taken.</p>`
@@ -217,25 +216,29 @@ function doneBlock(g, s, o, d) {
       GRADES.concat(["Different scale", "Not sure"]).map(x =>
         chipH(o.precalcGrade === x, `data-act="pastprecalc" ${at} data-v="${x}"`, x)).join('') + '</div>';
   }
-  if (!single && o.doneAnswered) h += `<button class="linkbtn" data-act="closeblock" ${at}>Done</button>`;
   return h;
 }
 
-function subjBlock(g, s, cur) {
-  const o = sub(g, s), isLang = s === "World language", id = g + '|' + s, ok = complete(o, s);
-  if (ok && !st.open[id]) {
-    const lvl = isAP(o.course) || !o.level ? '' : ` · ${esc(o.level)}`;     // AP courses: don't repeat "AP · AP"
-    let txt = o.skip ? 'Not taken' : `${courseLabel(o)}${lvl} · ${esc(o.grade)}`;
-    if (asksPastPrecalc(s, o)) txt += ` · Pre-Calculus grade: ${esc(o.precalcGrade)}`;
-    if (o.done && o.done.length) txt += ` · also finished ${o.done.map(esc).join(', ')}`;
-    return `<div class="subj done"><div class="summary"><span><strong style="color:var(--head)">${s}</strong><br>${txt}</span><button class="linkbtn" data-act="edit" data-id="${id}">Edit</button></div></div>`;
-  }
+function subjectSummary(g, s) {
+  const o = sub(g, s);
+  const lvl = isAP(o.course) || !o.level ? '' : ` · ${esc(o.level)}`;  // AP courses: don't repeat "AP · AP"
+  let txt = o.unknown ? 'Not sure' : o.skip ? 'Not taken' : `${courseLabel(o)}${lvl} · ${esc(o.grade)}`;
+  if (asksPastPrecalc(s, o)) txt += ` · Pre-Calculus grade: ${esc(o.precalcGrade)}`;
+  if (o.done && o.done.length) txt += ` · also finished ${o.done.map(esc).join(', ')}`;
+  else if (o.doneUnknown) txt += ' · past classes not sure';
+  return `<div class="subj done"><div class="summary"><span><strong style="color:var(--head)">${s}</strong><br>${txt}</span><button class="linkbtn" aria-label="Edit ${s}" data-act="edit" data-g="${g}" data-s="${s}">Edit</button></div></div>`;
+}
+
+function subjBlock(g, s) {
+  const o = sub(g, s), isLang = s === "World language";
   const at = `data-g="${g}" data-s="${s}"`;
-  let h = `<div class="subj"><h3>${s}</h3><div class="chips">` + coursesFor(g, s).map(c => chipH(o.course === c, `data-act="course" ${at} data-v="${c}"`, c)).join('') +
+  let h = `<div class="subj" aria-labelledby="active-subject"><h3 id="active-subject" tabindex="-1">${s}</h3><div class="chips">` + coursesFor(g, s).map(c => chipH(o.course === c, `data-act="course" ${at} data-v="${c}"`, c)).join('') +
     chipH(o.course === "Other", `data-act="course" ${at} data-v="Other"`, 'Other') +
-    chipH(o.skip, `data-act="skip" ${at}`, 'Not taking this', 'ghost') + `</div>`;
+    chipH(o.skip, `data-act="skip" ${at}`, 'Not taking this', 'ghost') +
+    chipH(o.unknown, `data-act="unknown" ${at}`, 'I’m not sure', 'ghost') + `</div>`;
   if (o.course === "Other") h += `<label class="f" for="o${g}${s.replace(/\s/g, '')}">Class name</label><input type="text" id="o${g}${s.replace(/\s/g, '')}" data-bind="other" ${at} maxlength="120" value="${esc(o.other)}">`;
-  if (o.course && isLang) h += `<div class="q">Which level?</div><div class="chips">` + LANG_LEVELS.map(l => chipH(o.lvl === l, `data-act="lvl" ${at} data-v="${l}"`, l)).join('') + `</div>`;
+  if (o.course && isLang) h += `<div class="q">Which level?</div><div class="chips">` + LANG_LEVELS.map(l => chipH(o.lvl === l, `data-act="lvl" ${at} data-v="${l}"`, l)).join('') +
+    chipH(o.lvl === 'unknown', `data-act="lvl" ${at} data-v="unknown"`, 'I’m not sure', 'ghost') + `</div>`;
   if (isAP(o.course)) h += `<p class="hint">That’s an AP course, so there’s no level to pick.</p>`;
   else if (o.course && (!isLang || o.lvl)) h += `<div class="q">Course level</div><div class="chips">` + LEVELS.map(l => chipH(o.level === l, `data-act="level" ${at} data-v="${l}"`, l)).join('') + `</div>`;
   if (o.level) {
@@ -245,6 +248,7 @@ function subjBlock(g, s, cur) {
   }
   const d = doneOpts(s, o);
   if (d && (o.skip || o.grade)) h += doneBlock(g, s, o, d);
+  if (s === "History" && g >= 9 && (o.skip || o.grade)) h += historyYearsBlock(g);
   return h + `</div>`;
 }
 
@@ -257,7 +261,8 @@ function extraBlock(g, i, e, cur) {
     h += `<div class="q">Course level</div><div class="chips">` + LEVELS.map(l => chipH(e.level === l, `data-act="xlevel" ${at} data-v="${l}"`, l)).join('') + `</div>`;
     if (e.levelAuto) h += `<p class="hint">We picked ${esc(e.level)} from the class name. Change it if that’s wrong.</p>`;
   }
-  if (e.name.trim() && e.level) h += `<div class="q">Grade so far (first term or quarter)</div><div class="chips">` + GRADES.concat(["Different scale"]).map(x => chipH(e.grade === x, `data-act="xgrade" ${at} data-v="${x}"`, x)).join('') + `</div>`;
+  if (e.name.trim() && e.level) h += `<div class="q">Grade so far (first term or quarter)</div><div class="chips">` + GRADES.concat(["Different scale"]).map(x => chipH(e.grade === x, `data-act="xgrade" ${at} data-v="${x}"`, x)).join('') +
+    chipH(e.grade === 'Not yet', `data-act="xgrade" ${at} data-v="Not yet"`, 'Not sure yet', 'ghost') + `</div>`;
   return h + `</div>`;
 }
 
@@ -279,26 +284,30 @@ function autoLevel(o, name) {
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, g = b.dataset.g, s = b.dataset.s, v = b.dataset.v;
+  const focused = document.activeElement === b;
   if (a === "again") { reset(); return; }
   if (a === "grade") { setGrade(+v); }
   if (a === "historyyears") { sub(g, s).historyYears = v === 'unknown' ? v : +v; }
   if (a === "pastprecalc") { sub(g, s).precalcGrade = v; }
   if (a === "course") {
-    const o = sub(g, s); o.skip = false;
-    if (o.course !== v) { o.course = v; o.level = isAP(v) ? "AP" : null; o.levelAuto = false; o.grade = null; o.lvl = null; const d = doneOpts(s, o); o.done = d ? (o.done || []).filter(c => d.opts.includes(c)) : []; o.doneAnswered = o.done.length > 0; }
+    const o = sub(g, s); o.skip = false; o.unknown = false;
+    if (o.course !== v) { o.course = v; o.level = isAP(v) ? "AP" : null; o.levelAuto = false; o.grade = null; o.lvl = null; o.other = ""; const d = doneOpts(s, o); o.done = d ? (o.done || []).filter(c => d.opts.includes(c)) : []; o.doneAnswered = o.done.length > 0; o.doneUnknown = false; }
   }
-  if (a === "skip") { sub(g, s); const o = sub(g, s); st.years[g].subj[s] = { skip: true, historyYears: o.historyYears, done: o.done || [], doneAnswered: !!(o.done || []).length, precalcGrade: o.precalcGrade }; st.open[g + '|' + s] = false; }
+  if (a === "skip") {
+    const o = sub(g, s);
+    if (!o.skip) st.years[g].subj[s] = { skip: true, historyYears: o.historyYears, done: o.done || [], doneAnswered: !!(o.done || []).length, precalcGrade: o.precalcGrade };
+  }
+  if (a === "unknown") st.years[g].subj[s] = { unknown: true };
   if (a === "done") {
-    const o = sub(g, s), d = doneOpts(s, o); o.done = o.done || [];
+    const o = sub(g, s); o.done = o.done || [];
     const i = o.done.indexOf(v); if (i < 0) o.done.push(v); else o.done.splice(i, 1);
-    o.doneAnswered = true; st.open[g + '|' + s] = !!(d && d.opts.length > 1);   // multi-pick stays open until "Done"
+    o.doneAnswered = !!o.done.length; o.doneUnknown = false;
   }
-  if (a === "donenone") { const o = sub(g, s); o.done = []; o.doneAnswered = true; st.open[g + '|' + s] = false; }
-  if (a === "closeblock") { st.open[g + '|' + s] = false; }
+  if (a === "donenone" || a === "doneunknown") { const o = sub(g, s); o.done = []; o.doneAnswered = true; o.doneUnknown = a === "doneunknown"; }
   if (a === "lvl") { sub(g, s).lvl = v; }
   if (a === "level") { const o = sub(g, s); o.level = v; o.levelAuto = false; }
-  if (a === "gradepick") { const o = sub(g, s); o.grade = v; st.open[g + '|' + s] = false; }
-  if (a === "edit") { st.open[b.dataset.id] = true; }
+  if (a === "gradepick") sub(g, s).grade = v;
+  if (a === "edit") { st.activeSubject = s; render(); focusSubject(); return; }
   if (a === "addextra") { yr(g).extras.push({ name: "", level: null, grade: null }); }
   if (a === "rmextra") { yr(g).extras.splice(+b.dataset.i, 1); }
   if (a === "idea") { const x = yr(g).extras[+b.dataset.i]; x.name = v; x.level = null; x.levelAuto = false; }
@@ -306,6 +315,11 @@ app.addEventListener('click', e => {
   if (a === "xgrade") { const x = yr(g).extras[+b.dataset.i]; x.grade = v; }
   if (a === "school") { st.school = v; }
   const y = window.scrollY; render(); window.scrollTo(0, y);
+  if (a === "addextra") document.getElementById(`x${g}-${yr(g).extras.length - 1}`)?.focus();
+  else if (focused) {
+    const same = Array.from(app.querySelectorAll('[data-act]')).find(n => ['act', 'g', 's', 'v', 'i'].every(key => n.dataset[key] === b.dataset[key]));
+    same?.focus({ preventScroll: true });
+  }
 });
 app.addEventListener('input', e => {
   const t = e.target, k = t.dataset.bind; if (!k) return;
@@ -323,7 +337,7 @@ function setGrade(nv) {
     const en = st.years[nv].subj.English;
     if (en && en.course && en.course !== 'Other' && !coursesFor(nv, 'English').includes(en.course)) st.years[nv].subj.English = {};
     if (nv === 8 && st.years[nv].subj.History) delete st.years[nv].subj.History.historyYears;
-    st.open = {}; st.nudge = {};
+    st.activeSubject = null;
   }
   st.grade = nv;
   // Switching between 8th grade and high school changes the school list; drop a choice that no longer applies.
@@ -331,6 +345,25 @@ function setGrade(nv) {
 }
 
 function err(m) { const el = document.getElementById('err'); if (el) el.textContent = m; }
+function focusSubject() {
+  const heading = document.getElementById('active-subject');
+  if (heading) heading.focus();
+}
+function moveStep() {
+  render(true); window.scrollTo(0, 0);
+  if (steps()[st.step].startsWith('year:')) focusSubject();
+}
+
+function subjectError(g, s) {
+  const o = sub(g, s);
+  if (!o.course && !o.skip) return `For ${s}, choose a class, “Not taking this”, or “I’m not sure”.`;
+  if (o.course === "Other" && !(o.other || "").trim()) return `Please enter the class name for ${s} or choose another option.`;
+  if (!o.skip && s === "World language" && !o.lvl) return 'Please choose the language level or “I’m not sure”.';
+  if (!o.skip && (!o.level || !o.grade)) return `Please finish the course level and grade for ${s}. It’s okay to say you’re not sure.`;
+  if (doneOpts(s, o) && !o.doneAnswered) return `Please answer the past classes question for ${s}. It’s okay to say you’re not sure.`;
+  if (asksPastPrecalc(s, o) && !o.precalcGrade) return 'Please answer the Pre-Calculus grade question. It’s okay to say you’re not sure.';
+  return 'Please answer the history credit question. It’s okay to say you’re not sure.';
+}
 
 document.getElementById('next').addEventListener('click', () => {
   if (st.sending) return;
@@ -343,27 +376,40 @@ document.getElementById('next').addEventListener('click', () => {
     if (!st.consent) return err("Please check the box so we can follow up with you.");
   }
   if (k.startsWith("year:")) {
-    // Gentle, one-time nudge: name what's missing, then let them move on if they mean to.
-    const g = +k.split(':')[1], { un, partial } = gaps(g), sig = un.join() + '|' + partial.join();
-    if ((un.length || partial.length) && st.nudge[k] !== sig) {
-      st.nudge[k] = sig;
-      const bits = [];
-      if (un.length) bits.push(`Still to answer: ${joinList(un)}. Pick a class, or tap “Not taking this”.`);
-      if (partial.length) bits.push(`Unfinished: ${joinList(partial)}.`);
-      return err(bits.join(' ') + ' Tap Continue again to move on anyway.');
+    const g = +k.split(':')[1], active = st.activeSubject || nextSubject(g);
+    if (active && !complete(sub(g, active), active)) {
+      err(subjectError(g, active));
+      const name = app.querySelector('[data-bind="other"]');
+      if (name && !name.value.trim()) name.focus();
+      else focusSubject();
+      return;
     }
+    const pending = nextSubject(g);
+    if (pending) {
+      st.activeSubject = pending;
+      render();
+      focusSubject();
+      return;
+    }
+    const i = yr(g).extras.findIndex(e => !e.name.trim() || !(e.level && e.grade));
+    if (i >= 0) {
+      err('Please finish the extra class or remove it. It’s okay to say you’re not sure about its level or grade.');
+      document.getElementById(`x${g}-${i}`)?.focus();
+      return;
+    }
+    st.activeSubject = null;
   }
   if (k === "review") return finish();
-  st.step++; render(true); window.scrollTo(0, 0);
+  st.step++; moveStep();
 });
-document.getElementById('back').addEventListener('click', () => { if (!st.sending && st.step > 0) { st.step--; render(true); window.scrollTo(0, 0); } });
+document.getElementById('back').addEventListener('click', () => { if (!st.sending && st.step > 0) { st.step--; moveStep(); } });
 
 // Convert the on-screen state into the production record shape.
 function buildRecord() {
   const years = yearsList().map(y => {
     const Y = yr(y.g), subjects = [];
     for (const s of Object.keys(SUBJECTS)) {
-      const o = Y.subj[s]; if (!o) continue;
+      const o = Y.subj[s]; if (!o || o.unknown) continue; // An unknown subject is not a claim that it wasn't taken.
       const facts = {};
       if (s === "History" && y.g >= 9) facts.history_years = o.historyYears ?? null;
       if (asksPastPrecalc(s, o)) facts.completed_precalculus_grade = o.precalcGrade === "Not sure" ? "Not yet" : (o.precalcGrade || null);
@@ -373,7 +419,7 @@ function buildRecord() {
       }
       if (o.skip) subjects.push({ subject: s, course: null, other_name: null, language_level: null, level: null, grade: null, completed_courses: o.done || [], not_taken: true, ...facts });
       else if (o.course) subjects.push({ subject: s, course: o.course, other_name: o.course === "Other" ? ((o.other || '').trim() || null) : null,
-        language_level: o.lvl || null, level: o.level || null, grade: o.grade || null, completed_courses: o.done || [], not_taken: false, ...facts });
+        language_level: o.lvl === 'unknown' ? null : o.lvl || null, level: o.level || null, grade: o.grade || null, completed_courses: o.done || [], not_taken: false, ...facts });
     }
     const extra_classes = Y.extras.filter(e => e.name.trim()).map(e => ({ name: e.name.trim(), level: e.level || null, grade: e.grade || null }));
     return { grade: y.g, is_current_year: y.current, subjects, extra_classes };
