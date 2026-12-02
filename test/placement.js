@@ -11,7 +11,7 @@ let n = 0; const ok = m => console.log(`ok ${++n} - ${m}`);
 
 // --- Math: Geometry / Algebra II either order ---------------------------------------------------
 let pv = buildPreview(rec(9, [subj('Math', 'Geometry')]));        // took Geometry in 9th, no Algebra II yet
-assert.equal(get(pv, 'Math').label, 'Algebra II'); assert(/step ahead/.test(get(pv, 'Math').note)); ok('Geometry in 9th -> Algebra II in 10th (the school’s own example)');
+assert.equal(get(pv, 'Math').label, 'Algebra II'); assert(/different from our usual sequence/.test(get(pv, 'Math').note)); ok('Geometry in 9th -> Algebra II in 10th (the school’s own example)');
 pv = buildPreview(rec(9, [subj('Math', 'Algebra I')]));
 assert.equal(get(pv, 'Math').label, 'Geometry'); assert.equal(get(pv, 'Math').review, false); ok('Algebra I in 9th -> Geometry');
 pv = buildPreview(rec(10, [subj('Math', 'Algebra II', { completed_courses: [] })]));   // Algebra II first, Geometry not yet
@@ -26,9 +26,9 @@ pv = buildPreview(rec(11, [subj('Math', 'Pre-Calculus')]));
 assert.equal(get(pv, 'Math').label, 'AP Calculus AB'); ok('Pre-Calculus -> AP Calculus AB');
 pv = buildPreview(rec(11, [subj('Math', 'AP Calculus AB', { level: 'AP' })]));
 assert.equal(get(pv, 'Math').label, 'We’ll talk about options'); assert(get(pv, 'Math').review); ok('top of math sequence -> flagged for a conversation');
-pv = buildPreview(rec(10, [subj('Math', 'Algebra I')]));         // a year behind
+pv = buildPreview(rec(10, [subj('Math', 'Algebra I')]));         // an alternate sequence
 assert.equal(get(pv, 'Math').label, 'Geometry'); ok('Algebra I in 10th -> Geometry in 11th');
-assert(get(pv, 'Math').review, 'behind our usual path is flagged'); ok('a year behind is flagged for review');
+assert(get(pv, 'Math').review, 'alternate math sequence is flagged'); assert.match(get(pv, 'Math').note, /differs from our usual math sequence/); ok('an alternate sequence is flagged for review');
 pv = buildPreview(rec(9, [skip('Math')].map(s => ({ ...s, completed_courses: ['Algebra I', 'Geometry'] }))));
 assert.equal(get(pv, 'Math').label, 'Algebra II'); assert(get(pv, 'Math').review); ok('not taking math now: uses finished list, flagged to confirm');
 
@@ -75,6 +75,8 @@ pv = buildPreview(rec(11, [subj('History', 'World History', { completed_courses:
 assert.equal(get(pv, 'History').label, 'U.S. History II'); ok('junior in World History with U.S. History I done -> U.S. History II');
 pv = buildPreview(rec(11, [subj('History', 'World History')]));
 assert.equal(get(pv, 'History').label, 'U.S. History I'); assert(get(pv, 'History').review); ok('junior with no U.S. History yet -> U.S. History I, flagged');
+pv = buildPreview(rec(10, [subj('History', 'World History')]));
+assert.equal(get(pv, 'History').label, 'U.S. History I'); assert.match(get(pv, 'History').note, /U.S. History I in grade 11 and U.S. History II in grade 12/); ok('grade 11 U.S. History I and grade 12 U.S. History II are described as a valid path');
 pv = buildPreview(rec(9, [subj('History', 'U.S. History I')]));
 assert.equal(get(pv, 'History').label, 'U.S. History II'); assert.equal(get(pv, 'History').review, false); ok('U.S. History I in 9th -> U.S. History II, no flag');
 pv = buildPreview(rec(10, [subj('History', 'AP U.S. History')]));

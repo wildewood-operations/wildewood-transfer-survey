@@ -68,8 +68,8 @@ var Placement = (function () {
     var std = other ? (done.has(other) ? 11 : 10) : MATH_STANDARD_GRADE[label];
     if (label === 'Geometry' && done.has('alg2')) note = 'Geometry and Algebra II can go in either order, so Geometry is next.';
     else if (label === 'Algebra II' && done.has('geo')) note = 'Geometry and Algebra II can go in either order, so Algebra II is next.';
-    if (std && e < std) note = (note ? note + ' ' : '') + 'That’s a step ahead of our usual path.';
-    if (std && e > std) { review = true; note = 'That’s a little behind our usual path, so we’ll talk through how to fit in the rest of the sequence.'; }
+    if (std && e < std) note = (note ? note + ' ' : '') + 'That course order is different from our usual sequence.';
+    if (std && e > std) { review = true; note = 'This differs from our usual math sequence. We’ll work with you to plan the next courses.'; }
     if (!o.not_taken && /^Integrated Math/.test(o.course || '')) {
       review = true;
       note = (note ? note + ' ' : '') + 'We’ll confirm how your student’s integrated math lines up with our courses.';
@@ -141,7 +141,12 @@ var Placement = (function () {
     else if (!done.has('world') && e < 12) { label = 'Modern World History'; note = 'Your student has finished U.S. History, so world history comes next.'; }
     else label = 'AP Psychology';
     if (label === 'AP Psychology' && e < 12) { review = true; note = 'AP Psychology is a senior course, so we’ll talk about options.'; }
-    else if (!note && e > HIST_STANDARD_GRADE[label]) { review = true; note = 'That’s a little behind our usual path, so we’ll talk through how to fit in the rest of history.'; }
+    else if (!note && e > HIST_STANDARD_GRADE[label]) {
+      review = true;
+      note = e === 11 && label === 'U.S. History I' && done.has('world')
+        ? 'U.S. History I in grade 11 and U.S. History II in grade 12 is another way to complete our history sequence. We’ll confirm the plan with you.'
+        : 'This differs from our usual history sequence. We’ll work with you to plan the next courses.';
+    }
     var known = o.not_taken || HIST_IMPLIES[o.course] || o.course === 'Civics' || o.course === 'Psychology';
     if (!known) { review = true; note = (note ? note + ' ' : '') + 'We’ll confirm where your student’s history class fits.'; }
     return item('History', label, note, review);
