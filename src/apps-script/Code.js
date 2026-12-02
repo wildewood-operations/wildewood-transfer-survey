@@ -185,6 +185,7 @@ function ownerEmail_(rec, sheet, row, to) {
    .concat(['', 'This year’s classes (self-reported):', classesText_(rec), '', 'Open the row: ' + link]);
   return {
     to: to.join(','),
+    cc: SETTINGS.CC,
     name: SETTINGS.FROM_NAME + ' survey',
     subject: 'New transfer survey: ' + oneLine_(rec.student_name) + ' (grade ' + rec.current_grade + ')' + (pv.needs_review ? ' - needs review' : ''),
     body: lines.join('\n'),
@@ -204,8 +205,10 @@ function ownerRecipients_() {
 
 function sendEmails_(rec, sheet, row) {
   var status = [];
-  if (MailApp.getRemainingDailyQuota() < 2) { console.error('MailApp daily quota exhausted'); return 'not sent: daily email limit reached'; }
-  try { MailApp.sendEmail(ownerEmail_(rec, sheet, row, ownerRecipients_())); status.push('team: sent'); }
+  var team = ownerRecipients_();
+  var recipients = team.length + 1 + (SETTINGS.CC ? 2 : 0);
+  if (MailApp.getRemainingDailyQuota() < recipients) { console.error('MailApp daily quota exhausted'); return 'not sent: daily email limit reached'; }
+  try { MailApp.sendEmail(ownerEmail_(rec, sheet, row, team)); status.push('team: sent'); }
   catch (e) { status.push('team: FAILED'); console.error('team email failed: ' + e); }
   try { MailApp.sendEmail(familyEmail_(rec)); status.push('family: sent'); }
   catch (e) { status.push('family: FAILED'); console.error('family email failed: ' + e); }

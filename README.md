@@ -6,7 +6,7 @@ Wildewood Secondary School's transfer survey. A parent answers one short page ab
 
 - **No transcript uploads.** Families self-report; the team gets records later through the application.
 - **Where submissions live:** a private Google Sheet you own. Whoever you share it with can see them, so share it with the Head of School and COO only.
-- **Emails:** sent from the Google account that runs the script, with `info@wildewoodschool.org` as cc and reply-to on the family confirmation. Apps Script's MailApp can send but cannot read mail.
+- **Emails:** sent from the Google account that runs the script, with `info@wildewoodschool.org` as cc on the staff notification and as cc and reply-to on the family confirmation. Apps Script's MailApp can send but cannot read mail.
 - **Privacy:** nothing personal in any URL, no cookies, no analytics. The page may only contact itself and the school's Apps Script (enforced by a Content-Security-Policy).
 
 ## Layout
@@ -60,7 +60,7 @@ The local preview runs the real `apps-script/Code.gs` in a sandbox and prints em
 | Team notification | the account that runs the script. Add a liaison later with the script property `NOTIFY_EMAILS` (Project Settings > Script properties), no code change. |
 | When families hear back | "by Monday, December 14" (`REPLY_BY_DATE`). Hidden once the date passes; then `REPLY_BUSINESS_DAYS`, or "soon". |
 | Spam protection | hidden honeypot field + an overall cap of 60 submissions per 10 minutes (Apps Script can't see visitors' IPs). |
-| Daily email limit | Google allows about 1,500 recipients a day; each submission uses 3 (team, family, cc). |
+| Daily email limit | Google allows about 1,500 recipients a day; each submission uses 4 by default (staff and family messages each copy info@). |
 
 ## Placement rules (`src/shared/placement.js`)
 Placement is by **sequence, not grade**: the next course is the next one the student hasn't finished.

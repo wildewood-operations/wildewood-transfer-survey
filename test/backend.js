@@ -35,7 +35,7 @@ assert.equal(row[H('Emails')], 'team: sent, family: sent'); ok('Emails column re
 assert.equal(gas.state.emails.length, 2);
 const team = gas.state.emails.find(m => /New transfer survey/.test(m.subject));
 const fam = gas.state.emails.find(m => m.to === 'pat@example.com');
-assert.equal(team.to, 'shay@example.org'); assert(!team.cc); assert(/#gid=123&range=A2$/.test(team.body.trim())); ok('team email goes to the script owner, links to the exact row');
+assert.equal(team.to, 'shay@example.org'); assert.equal(team.cc, 'info@wildewoodschool.org'); assert(/#gid=123&range=A2$/.test(team.body.trim())); ok('team email goes to the script owner, copies info@, and links to the exact row');
 assert.equal(fam.cc, 'info@wildewoodschool.org'); assert.equal(fam.replyTo, 'info@wildewoodschool.org'); assert.equal(fam.name, 'Wildewood Secondary School'); ok('family email: cc and reply-to info@wildewoodschool.org');
 assert(fam.body.includes('February 1, 2027') && /first look/i.test(fam.body) && fam.body.includes('Math: Algebra II')); ok('family email repeats the first look and deadline');
 const rb = Reply.replyInfo({ replyByDate: '2026-12-14' });
