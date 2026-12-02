@@ -1,0 +1,10 @@
+{
+  "name": "wildewood-transfer-survey",
+  "private": true,
+  "description": "Where does your student fit? Transfer survey (GitHub Pages + Google Apps Script)",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "dev": "node scripts/build.js && node dev/server.js",
+    "test": "node scripts/build.js && node test/placement.js && node test/reply.js && node test/backend.js"
+  }
+}

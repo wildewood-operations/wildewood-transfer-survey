@@ -1,0 +1,84 @@
+// Unit tests for the "first look" placement engine. Run: node test/placement.js
+const assert = require('assert');
+const { buildPreview } = require('../src/shared/placement');
+
+// Build a minimal record: current grade + per-subject answers.
+const subj = (subject, course, extra = {}) => ({ subject, course, other_name: null, language_level: null, level: 'Standard', grade: 'B', completed_courses: [], not_taken: false, ...extra });
+const skip = subject => ({ subject, course: null, other_name: null, language_level: null, level: null, grade: null, completed_courses: [], not_taken: true });
+const rec = (grade, subjects) => ({ current_grade: grade, years: [{ grade, is_current_year: true, subjects, extra_classes: [] }] });
+const get = (pv, s) => pv.items.find(i => i.subject === s);
+let n = 0; const ok = m => console.log(`ok ${++n} - ${m}`);
+
+// --- Math: Geometry / Algebra II either order ---------------------------------------------------
+let pv = buildPreview(rec(9, [subj('Math', 'Geometry')]));        // took Geometry in 9th, no Algebra II yet
+assert.equal(get(pv, 'Math').label, 'Algebra II'); assert(/step ahead/.test(get(pv, 'Math').note)); ok('Geometry in 9th -> Algebra II in 10th (the school’s own example)');
+pv = buildPreview(rec(9, [subj('Math', 'Algebra I')]));
+assert.equal(get(pv, 'Math').label, 'Geometry'); assert.equal(get(pv, 'Math').review, false); ok('Algebra I in 9th -> Geometry');
+pv = buildPreview(rec(10, [subj('Math', 'Algebra II', { completed_courses: [] })]));   // Algebra II first, Geometry not yet
+assert.equal(get(pv, 'Math').label, 'Geometry'); assert(/either order/.test(get(pv, 'Math').note)); ok('Algebra II first, Geometry not yet -> Geometry next');
+pv = buildPreview(rec(10, [subj('Math', 'Algebra II', { completed_courses: ['Geometry'] })]));
+assert.equal(get(pv, 'Math').label, 'Pre-Calculus'); ok('Geometry then Algebra II -> Pre-Calculus');
+pv = buildPreview(rec(10, [subj('Math', 'Geometry', { completed_courses: ['Algebra II'] })]));
+assert.equal(get(pv, 'Math').label, 'Pre-Calculus'); ok('Algebra II then Geometry -> Pre-Calculus');
+pv = buildPreview(rec(11, [subj('Math', 'Algebra II', { completed_courses: ['Geometry'] })]));
+assert.equal(get(pv, 'Math').label, 'Pre-Calculus'); assert.equal(get(pv, 'Math').review, false); ok('Algebra II -> Pre-Calculus, even as a senior (decided)');
+pv = buildPreview(rec(11, [subj('Math', 'Pre-Calculus')]));
+assert.equal(get(pv, 'Math').label, 'AP Calculus AB'); ok('Pre-Calculus -> AP Calculus AB');
+pv = buildPreview(rec(11, [subj('Math', 'AP Calculus AB', { level: 'AP' })]));
+assert.equal(get(pv, 'Math').label, 'We’ll talk about options'); assert(get(pv, 'Math').review); ok('top of math sequence -> flagged for a conversation');
+pv = buildPreview(rec(10, [subj('Math', 'Algebra I')]));         // a year behind
+assert.equal(get(pv, 'Math').label, 'Geometry'); ok('Algebra I in 10th -> Geometry in 11th');
+assert(get(pv, 'Math').review, 'behind our usual path is flagged'); ok('a year behind is flagged for review');
+pv = buildPreview(rec(9, [skip('Math')].map(s => ({ ...s, completed_courses: ['Algebra I', 'Geometry'] }))));
+assert.equal(get(pv, 'Math').label, 'Algebra II'); assert(get(pv, 'Math').review); ok('not taking math now: uses finished list, flagged to confirm');
+
+// --- Science: any order -----------------------------------------------------------------------
+pv = buildPreview(rec(9, [subj('Science', 'Biology')]));
+assert.equal(get(pv, 'Science').label, 'Chemistry'); ok('Biology -> Chemistry');
+pv = buildPreview(rec(9, [subj('Science', 'Physics')]));
+assert.equal(get(pv, 'Science').label, 'Biology'); assert(/any order/.test(get(pv, 'Science').note)); ok('Physics first -> Biology next (any order)');
+pv = buildPreview(rec(10, [subj('Science', 'Chemistry', { completed_courses: ['Physics'] })]));
+assert.equal(get(pv, 'Science').label, 'Biology'); ok('Physics + Chemistry done -> Biology');
+pv = buildPreview(rec(10, [subj('Science', 'Physics', { completed_courses: ['Biology', 'Chemistry'] })]));
+assert.equal(get(pv, 'Science').label, 'Environmental Science'); ok('all three labs -> Environmental Science');
+pv = buildPreview(rec(11, [subj('Science', 'Physical Science')]));
+assert(get(pv, 'Science').review); ok('only one year left but three labs missing -> flagged');
+
+// --- Language ----------------------------------------------------------------------------------
+pv = buildPreview(rec(9, [subj('World language', 'Spanish', { language_level: 'Level I' })]));
+assert.equal(get(pv, 'World language').label, 'Spanish II'); ok('Spanish I -> Spanish II');
+pv = buildPreview(rec(9, [subj('World language', 'French', { language_level: 'Level II' })]));
+assert(get(pv, 'World language').review && /Spanish/.test(get(pv, 'World language').note)); ok('French -> flagged, mentions Spanish');
+pv = buildPreview(rec(11, [subj('World language', 'Spanish', { language_level: 'Level III' })]));
+assert.equal(get(pv, 'World language').label, 'Not offered in grade 12'); ok('grade 12 has no language class');
+pv = buildPreview(rec(10, [subj('World language', 'Spanish', { language_level: 'Level III' })]));
+assert(get(pv, 'World language').review); ok('beyond Spanish III before senior year -> flagged');
+
+// --- English / history / extras ------------------------------------------------------------------
+pv = buildPreview(rec(8, [subj('English', 'English 8')]));
+assert.equal(pv.entering_grade, 9); assert(/Language Arts 9/.test(get(pv, 'English').label)); ok('grade 8 applicant enters grade 9');
+pv = buildPreview(rec(10, [subj('English', 'English 10', { level: 'Honors', grade: 'A-' })]));
+assert.equal(get(pv, 'English').label, 'AP Language and Composition'); assert(/In place of English Language Arts 11/.test(get(pv, 'English').note)); ok('strong Honors student: AP Language replaces English 11');
+pv = buildPreview(rec(11, [subj('English', 'English 11', { level: 'Honors', grade: 'A' })]));
+assert.equal(get(pv, 'English').label, 'AP Literature and Composition'); ok('strong Honors student: AP Literature replaces English 12');
+pv = buildPreview(rec(10, [subj('English', 'English 10', { level: 'Honors', grade: 'B' })]));
+assert(/Language Arts 11/.test(get(pv, 'English').label)); ok('Honors with B stays in English 11');
+pv = buildPreview(rec(10, [subj('English', 'English 10', { level: 'College prep', grade: 'A' })]));
+assert(/Language Arts 11/.test(get(pv, 'English').label)); ok('non-Honors stays in English 11, however strong the grade');
+pv = buildPreview(rec(10, [subj('English', 'AP Language', { level: 'AP' })]));
+assert.equal(get(pv, 'English').label, 'AP Language and Composition'); ok('AP English carries forward');
+pv = buildPreview(rec(9, [subj('History', 'Modern World History')]));
+assert.equal(get(pv, 'History').label, 'U.S. History I'); ok('Modern World -> U.S. History I');
+pv = buildPreview(rec(10, [subj('History', 'U.S. History I')]));
+assert.equal(get(pv, 'History').label, 'U.S. History II'); ok('U.S. History I -> II');
+pv = buildPreview(rec(11, [subj('History', 'U.S. History II')]));
+assert.equal(get(pv, 'History').label, 'AP Psychology'); assert.equal(get(pv, 'History').review, false); ok('U.S. History II in 11th -> AP Psychology in 12th');
+pv = buildPreview(rec(11, [subj('English', 'English 11')]));
+assert(pv.also.includes('College Counseling & Career Readiness')); ok('grade 12 extras listed');
+pv = buildPreview(rec(10, [subj('Math', 'Geometry', { grade: 'D' })]));
+assert(get(pv, 'Math').review && /grade/.test(get(pv, 'Math').note)); ok('low term-1 grade flagged');
+pv = buildPreview(rec(9, [subj('Math', 'Algebra I')]));
+assert(get(pv, 'English').review && /confirm/.test(get(pv, 'English').label)); ok('subject with no answer -> "we’ll confirm", flagged');
+assert.equal(pv.needs_review, true); ok('overall needs_review rolls up');
+
+console.log(`\nall ${n} placement checks passed`);
