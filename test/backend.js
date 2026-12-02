@@ -45,6 +45,7 @@ assert(!/transcript/i.test(fam.body + team.body)); ok('no mention of transcripts
 
 for (const message of [team, fam]) {
   assert(message.htmlBody.includes('src="cid:wildewoodLogo"'));
+  assert(message.htmlBody.includes('Wildewood Secondary School &middot; Norwood, MA'));
   assert.equal(message.inlineImages.wildewoodLogo.mimeType, 'image/png');
   assert.deepEqual(message.inlineImages.wildewoodLogo.bytes.slice(0, 8), [137,80,78,71,13,10,26,10]);
 }

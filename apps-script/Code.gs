@@ -476,7 +476,8 @@ function emailCard_(body) {
     '<table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:560px;background:#ffffff;border:1px solid #e8e0d8;border-radius:12px">' +
     '<tr><td style="padding:16px 24px 14px;border-bottom:1px solid #e7ece6;border-top:3px solid #2d6a4f;border-radius:11px 11px 0 0">' +
     '<img src="cid:wildewoodLogo" width="192" alt="Wildewood Secondary School" style="display:block;width:192px;max-width:100%;height:auto;color:#2d6a4f;font-weight:600"></td></tr>' +
-    '<tr><td style="padding:20px 24px 23px">' + body + '</td></tr></table></div>';
+    '<tr><td style="padding:20px 24px 23px">' + body +
+    '<p style="margin:20px 0 0;padding-top:12px;border-top:1px solid #e7ece6;color:#59635d;font:12px/1.4 Georgia,Garamond,serif;letter-spacing:0.25px">Wildewood Secondary School &middot; Norwood, MA</p></td></tr></table></div>';
 }
 function emailHeading_(label) {
   return '<h2 style="font-size:15px;font-weight:600;margin:0 0 5px;color:#315846">' + esc_(label) + '</h2>';
@@ -506,8 +507,7 @@ function familyEmail_(rec) {
     '<p style="margin:11px 0 18px;font-size:13px"><strong>Also:</strong> ' + esc_(pv.also.join('; ')) + '</p>' +
     emailHeading_('What happens next') +
     '<p style="margin:0 0 12px">' + esc_(next) + '</p><p style="margin:0 0 10px;font-size:13px">' + esc_(apply) + '</p>' +
-    emailButton_('See admissions and how to apply', SETTINGS.ADMISSIONS_URL) +
-    '<p style="margin:19px 0 0;font-size:12px;color:#59635d">Wildewood Secondary School<br>68 Vanderbilt Avenue, Norwood, MA</p>');
+    emailButton_('See admissions and how to apply', SETTINGS.ADMISSIONS_URL));
   return {
     to: rec.parent_email,
     cc: SETTINGS.CC,
@@ -517,7 +517,7 @@ function familyEmail_(rec) {
     body: 'Thanks, ' + first + '!\n\nWe received your transfer survey. ' + intro + '\n\nYour student’s first look:\n' +
       lines.join('\n') + '\n  • Also: ' + pv.also.join('; ') + '\n\nWhat happens next\n' + next +
       '\n\n' + apply + '\nSee admissions and how to apply: ' + SETTINGS.ADMISSIONS_URL +
-      '\n\nWildewood Secondary School\n68 Vanderbilt Avenue, Norwood, MA',
+      '\n\nWildewood Secondary School · Norwood, MA',
     htmlBody: html,
     inlineImages: emailLogo_()
   };
