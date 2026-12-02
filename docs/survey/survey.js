@@ -182,9 +182,11 @@ function gaps(g) {
 function doneBlock(g, s, o, d) {
   const at = `data-g="${g}" data-s="${s}"`, picked = o.done || [], single = d.opts.length === 1;
   let h = `<div class="q">${d.q}</div><div class="chips">` +
-    d.opts.map(c => chipH(picked.includes(c), `data-act="done" ${at} data-v="${c}"`, single ? 'Yes' : c)).join('') +
+    d.opts.map(c => chipH(picked.includes(c), `data-act="done" ${at} data-v="${c}"`, c)).join('') +
     chipH(o.doneAnswered && !picked.length, `data-act="donenone" ${at}`, single ? 'Not yet' : 'None of these yet', 'ghost') + `</div>`;
-  h += `<p class="hint">This helps us pick the right next class, since these can be taken in any order.</p>`;
+  h += s === "History"
+    ? `<p class="hint">This helps us suggest the next history class based on what your student has already completed.</p>`
+    : `<p class="hint">This helps us pick the right next class, since these can be taken in any order.</p>`;
   if (!single && o.doneAnswered) h += `<button class="linkbtn" data-act="closeblock" ${at}>Done</button>`;
   return h;
 }
