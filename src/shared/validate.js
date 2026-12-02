@@ -12,7 +12,7 @@ var Validate = (function () {
   var GRADES = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F', 'Pass', 'Different scale', 'Not yet'];
   // Courses a parent can tick as already finished (Geometry/Algebra II and the lab sciences can
   // be taken in any order, so the current class alone doesn't say what's next).
-  var COMPLETED_OK = ['Pre-Algebra', 'Algebra I', 'Geometry', 'Algebra II', 'Pre-Calculus', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'Environmental Science'];
+  var COMPLETED_OK = ['Pre-Algebra', 'Algebra I', 'Geometry', 'Algebra II', 'Pre-Calculus', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'Environmental Science', 'Modern World History', 'U.S. History I', 'U.S. History II'];
 
   function str(v, max, field) {
     if (v === null || v === undefined) return null;

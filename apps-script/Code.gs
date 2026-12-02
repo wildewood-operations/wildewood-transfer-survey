@@ -16,7 +16,7 @@ var Validate = (function () {
   var GRADES = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F', 'Pass', 'Different scale', 'Not yet'];
   // Courses a parent can tick as already finished (Geometry/Algebra II and the lab sciences can
   // be taken in any order, so the current class alone doesn't say what's next).
-  var COMPLETED_OK = ['Pre-Algebra', 'Algebra I', 'Geometry', 'Algebra II', 'Pre-Calculus', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'Environmental Science'];
+  var COMPLETED_OK = ['Pre-Algebra', 'Algebra I', 'Geometry', 'Algebra II', 'Pre-Calculus', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'Environmental Science', 'Modern World History', 'U.S. History I', 'U.S. History II'];
 
   function str(v, max, field) {
     if (v === null || v === undefined) return null;
@@ -217,15 +217,30 @@ var Placement = (function () {
   }
 
   // ---- History -------------------------------------------------------------
+  // Like math and science, history isn't one class per grade: a junior in World History may have
+  // finished U.S. History already. Rule: continue U.S. History first (I, then II), then fill in
+  // world history if it's missing, and AP Psychology senior year.
+  var HIST_IMPLIES = {
+    'Modern World History': ['world'], 'World History': ['world'], 'AP World History': ['world'],
+    'U.S. History I': ['us1'], 'U.S. History II': ['us1', 'us2'], 'AP U.S. History': ['us1', 'us2']
+  };
+  var HIST_STANDARD_GRADE = { 'Modern World History': 9, 'U.S. History I': 10, 'U.S. History II': 11, 'AP Psychology': 12 };
+
   function previewHistory(o, e) {
-    var c = o.not_taken ? null : o.course;
-    var label, review = false, note = null;
-    if (c === 'U.S. History I') label = 'U.S. History II';
-    else if (c === 'U.S. History II' || c === 'AP U.S. History') label = 'AP Psychology';
-    else if (c === 'Modern World History' || c === 'World History' || c === 'AP World History') label = 'U.S. History I';
-    else if (c === 'Civics') label = 'Modern World History';
-    else { label = { 9: 'Modern World History', 10: 'U.S. History I', 11: 'U.S. History II', 12: 'AP Psychology' }[e]; review = true; note = 'We’ll confirm where to start in history.'; }
+    var done = new Set();
+    function add(c) { (HIST_IMPLIES[c] || []).forEach(function (k) { done.add(k); }); }
+    if (!o.not_taken) add(o.course);
+    (o.completed_courses || []).forEach(add);
+    var label, note = null, review = false;
+    if (!done.has('us1') && !done.has('us2')) label = done.has('world') ? 'U.S. History I' : 'Modern World History';
+    else if (!done.has('us1')) label = 'U.S. History I';
+    else if (!done.has('us2')) label = 'U.S. History II';
+    else if (!done.has('world') && e < 12) { label = 'Modern World History'; note = 'Your student has finished U.S. History, so world history comes next.'; }
+    else label = 'AP Psychology';
     if (label === 'AP Psychology' && e < 12) { review = true; note = 'AP Psychology is a senior course, so we’ll talk about options.'; }
+    else if (!note && e > HIST_STANDARD_GRADE[label]) { review = true; note = 'That’s a little behind our usual path, so we’ll talk through how to fit in the rest of history.'; }
+    var known = o.not_taken || HIST_IMPLIES[o.course] || o.course === 'Civics' || o.course === 'Psychology';
+    if (!known) { review = true; note = (note ? note + ' ' : '') + 'We’ll confirm where your student’s history class fits.'; }
     return item('History', label, note, review);
   }
 

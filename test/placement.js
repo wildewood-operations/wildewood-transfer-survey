@@ -68,6 +68,24 @@ assert.equal(get(pv, 'World language').label, 'Not offered in grade 12'); ok('gr
 pv = buildPreview(rec(10, [subj('World language', 'Spanish', { language_level: 'Level III' })]));
 assert(get(pv, 'World language').review); ok('beyond Spanish III before senior year -> flagged');
 
+// --- History: what's been taken ------------------------------------------------------------------
+pv = buildPreview(rec(11, [subj('History', 'World History', { completed_courses: ['U.S. History I', 'U.S. History II'] })]));
+assert.equal(get(pv, 'History').label, 'AP Psychology'); assert.equal(get(pv, 'History').review, false); ok('junior in World History who finished U.S. History -> AP Psychology');
+pv = buildPreview(rec(11, [subj('History', 'World History', { completed_courses: ['U.S. History I'] })]));
+assert.equal(get(pv, 'History').label, 'U.S. History II'); ok('junior in World History with U.S. History I done -> U.S. History II');
+pv = buildPreview(rec(11, [subj('History', 'World History')]));
+assert.equal(get(pv, 'History').label, 'U.S. History I'); assert(get(pv, 'History').review); ok('junior with no U.S. History yet -> U.S. History I, flagged');
+pv = buildPreview(rec(9, [subj('History', 'U.S. History I')]));
+assert.equal(get(pv, 'History').label, 'U.S. History II'); assert.equal(get(pv, 'History').review, false); ok('U.S. History I in 9th -> U.S. History II, no flag');
+pv = buildPreview(rec(10, [subj('History', 'AP U.S. History')]));
+assert.equal(get(pv, 'History').label, 'Modern World History'); assert(/world history comes next/.test(get(pv, 'History').note)); ok('U.S. History done early, no world history -> Modern World History');
+pv = buildPreview(rec(10, [subj('History', 'AP U.S. History', { completed_courses: ['Modern World History'] })]));
+assert.equal(get(pv, 'History').label, 'AP Psychology'); assert(get(pv, 'History').review); ok('everything done before senior year -> AP Psychology, flagged');
+pv = buildPreview(rec(8, [subj('History', 'Civics')]));
+assert.equal(get(pv, 'History').label, 'Modern World History'); assert.equal(get(pv, 'History').review, false); ok('8th-grade Civics -> Modern World History');
+pv = buildPreview(rec(9, [subj('History', 'Other', { other_name: 'Ancient Civilizations' })]));
+assert(get(pv, 'History').review && /fits/.test(get(pv, 'History').note)); ok('unknown history class -> flagged to confirm');
+
 // --- English / history / extras ------------------------------------------------------------------
 pv = buildPreview(rec(8, [subj('English', 'English 8')]));
 assert.equal(pv.entering_grade, 9); assert(/Language Arts 9/.test(get(pv, 'English').label)); ok('grade 8 applicant enters grade 9');

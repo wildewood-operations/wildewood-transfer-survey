@@ -68,7 +68,7 @@ Placement is by **sequence, not grade**: the next course is the next one the stu
 - **Science:** Biology, Chemistry, Physics in any order, then Environmental Science.
 - **English (decided):** by grade; AP Language replaces English 11 and AP Literature replaces English 12 for students in AP English now, or Honors with A-/B+ or better.
 - **Spanish:** I, II, III; none in grade 12. Other languages are flagged for a conversation.
-- **History:** Modern World, U.S. I, U.S. II, AP Psychology (senior year).
+- **History:** families say which of Modern World History, U.S. History I and U.S. History II are already done (not asked of 8th graders). Continue U.S. History first (I, then II), then world history if missing, then AP Psychology senior year.
 - **Flagged "We'll confirm":** top of a sequence, a year or more behind, a C-/D/F or non-standard grade, other languages, not taking a subject now, or no answer.
 
 ## Still open

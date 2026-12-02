@@ -138,11 +138,19 @@ function coursesFor(g, s) {
 // answer isn't already implied by the class they picked.
 const MATH_DONE = ["Algebra I", "Geometry", "Algebra II", "Pre-Calculus"];
 const SCI_DONE = ["Biology", "Chemistry", "Physics"];
+const HIST_DONE = ["Modern World History", "U.S. History I", "U.S. History II"];
 function doneOpts(s, o) {
   if (!o.skip && !o.course) return null;
   const c = o.skip ? '' : o.course;
   // Always ask, like science: courses can come in different orders, and it confirms the path.
   if (s === "Math") return { q: "Which of these has your student already finished?", opts: MATH_DONE.filter(x => x !== c) };
+  if (s === "History") {
+    if (st.grade === 8) return null;          // no high school history yet
+    const covers = { "World History": ["Modern World History"], "AP World History": ["Modern World History"], "Modern World History": ["Modern World History"],
+      "U.S. History I": ["U.S. History I"], "U.S. History II": ["U.S. History I", "U.S. History II"], "AP U.S. History": ["U.S. History I", "U.S. History II"] }[c] || [];
+    const opts = HIST_DONE.filter(x => !covers.includes(x));
+    return opts.length ? { q: "Which of these has your student already taken?", opts } : null;
+  }
   if (s === "Science") {
     const base = { "Biology": "Biology", "AP Biology": "Biology", "Chemistry": "Chemistry", "AP Chemistry": "Chemistry", "Physics": "Physics", "AP Physics": "Physics" }[c];
     return { q: "Which of these has your student already taken?", opts: base ? SCI_DONE.filter(x => x !== base) : SCI_DONE };
