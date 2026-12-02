@@ -117,6 +117,8 @@ function classesText_(rec) {
   var y = rec.years[0], lines = [];
   y.subjects.forEach(function (s) {
     var fin = s.completed_courses && s.completed_courses.length ? ' · finished: ' + s.completed_courses.join(', ') : '';
+    if (typeof s.history_years === 'number') fin += ' · history credit by year end: ' + (s.history_years === 3 ? '3+ years' : s.history_years + ' year(s)');
+    if (s.completed_precalculus_grade) fin += ' · completed Pre-Calculus grade: ' + s.completed_precalculus_grade;
     if (s.not_taken) { lines.push(s.subject + ': not taking' + fin); return; }
     var name = (s.course === 'Other' ? (s.other_name || 'Other') : s.course) + (s.language_level ? ' ' + s.language_level : '');
     lines.push(s.subject + ': ' + name + (s.level ? ' (' + s.level + ')' : '') + (s.grade ? ' – ' + s.grade : '') + fin);
@@ -169,11 +171,12 @@ function familyEmail_(rec) {
   var next = 'Our team will review what you shared and follow up to confirm placement. ' + replyLine_();
   var apply = 'Applications for our founding class are due ' + SETTINGS.APPLICATION_DEADLINE + '.';
   var intro = 'Here’s a first look at what grade ' + pv.entering_grade + ' could look like for ' + kid + '. These are suggestions, not final placements.';
-  var lines = pv.items.map(function (i) { return '  • ' + i.subject + ': ' + i.label + (i.review ? ' (we’ll confirm together)' : ''); });
+  function shareNote(i) { return i.note && (i.label === 'Optional elective' || i.label === 'We’ll plan the next English course'); }
+  var lines = pv.items.map(function (i) { return '  • ' + i.subject + ': ' + i.label + (shareNote(i) ? ' — ' + oneLine_(i.note) : i.review ? ' (we’ll confirm together)' : ''); });
   var rows = pv.items.map(function (i) {
     return '<tr><th scope="row" align="left" style="padding:10px 8px 10px 0;border-bottom:1px solid #e8e0d8;font-size:13px;font-weight:600;color:#315846;vertical-align:top">' + esc_(i.subject) +
       '</th><td style="padding:10px 0;border-bottom:1px solid #e8e0d8;font-size:13px;vertical-align:top">' + esc_(i.label) +
-      (i.review ? '<br><span style="font-size:12px;color:#59635d">We’ll confirm together</span>' : '') + '</td></tr>';
+      (shareNote(i) ? '<br><span style="font-size:12px;color:#59635d">' + esc_(oneLine_(i.note)) + '</span>' : i.review ? '<br><span style="font-size:12px;color:#59635d">We’ll confirm together</span>' : '') + '</td></tr>';
   }).join('');
   var html = emailCard_(
     '<h1 style="font-size:21px;font-weight:500;line-height:1.3;margin:0 0 9px;color:#293a31">Thanks, ' + esc_(first) + '!</h1>' +

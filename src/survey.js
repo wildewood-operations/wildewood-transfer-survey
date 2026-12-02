@@ -70,7 +70,10 @@ function render(anim) {
     h = `<h2>Grade ${g}${cur ? ', this year' : ''}</h2><p class="lede">Tap each class your student is taking now, its level, and their grade so far for the first term or quarter. Your best estimate is fine.</p>`;
     const done = Object.keys(SUBJECTS).filter(s => { const o = yr(g).subj[s]; return o && complete(o, s); }).length;
     h += `<p class="tally">${done} of ${Object.keys(SUBJECTS).length} subjects done</p>`;
-    for (const s of Object.keys(SUBJECTS)) h += subjBlock(g, s, cur);
+    for (const s of Object.keys(SUBJECTS)) {
+      h += subjBlock(g, s, cur);
+      if (s === "History" && g >= 9) h += historyYearsBlock(g);
+    }
     const y = yr(g);
     y.extras.forEach((e, i) => { h += extraBlock(g, i, e, cur); });
     h += `<button class="linkbtn" data-act="addextra" data-g="${g}">+ Add another class (elective, arts, or anything else)</button>`;
@@ -101,6 +104,8 @@ function render(anim) {
         if (o.skip) { rows.push([s, 'Not taken' + fin, '', '']); continue; }
         if (o.course) rows.push([s, esc(o.course === "Other" ? (o.other || 'Other') : o.course) + (o.lvl ? ' ' + o.lvl : '') + fin, o.level || '', o.grade || '']);
       }
+      const hYears = Y.subj.History && Y.subj.History.historyYears;
+      if (y.g >= 9 && hYears !== undefined) rows.push(['History credit', hYears === 3 ? '3 or more years' : hYears === 'unknown' ? 'Not sure' : hYears + ' full year(s)', '', '']);
       Y.extras.forEach(e => { if (e.name) rows.push(['Other', esc(e.name), e.level || '', e.grade || '']); });
       h += `<h3>Grade ${y.g}${y.current ? ' (this year)' : ''}</h3>` + (rows.length ? `<div class="scroll"><table><tr><th>Subject</th><th>Class</th><th>Level</th><th>Grade so far</th></tr>` + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('') + `</table></div>` : `<p>No classes added.</p>`);
     }
@@ -143,11 +148,16 @@ function doneOpts(s, o) {
   if (!o.skip && !o.course) return null;
   const c = o.skip ? '' : o.course;
   // Always ask, like science: courses can come in different orders, and it confirms the path.
+  if (s === "English" && st.grade >= 10) {
+    const english = c === "Other" ? o.other || "" : c;
+    const opts = ["AP Language", "AP Literature"].filter(course => !new RegExp("^AP (?:English )?" + (course === "AP Language" ? "Lang(?:uage)?" : "Lit(?:erature)?") + "(?: (?:and|&) Composition)?$", "i").test(english.trim()));
+    return { q: "Has your student already finished either of these English classes?", opts };
+  }
   if (s === "Math") return { q: "Which of these has your student already finished?", opts: MATH_DONE.filter(x => x !== c) };
   if (s === "History") {
     if (st.grade === 8) return null;          // no high school history yet
     const covers = { "World History": ["Modern World History"], "AP World History": ["Modern World History"], "Modern World History": ["Modern World History"],
-      "U.S. History I": ["U.S. History I"], "U.S. History II": ["U.S. History I", "U.S. History II"], "AP U.S. History": ["U.S. History I", "U.S. History II"] }[c] || [];
+      "U.S. History I": ["U.S. History I"], "U.S. History II": ["U.S. History II"], "AP U.S. History": ["U.S. History I", "U.S. History II"] }[c] || [];
     const opts = HIST_DONE.filter(x => !covers.includes(x));
     return opts.length ? { q: "Which of these has your student already taken?", opts } : null;
   }
@@ -159,6 +169,7 @@ function doneOpts(s, o) {
 }
 function complete(o, s) {
   const d = doneOpts(s, o), answered = !d || o.doneAnswered;
+  if (asksPastPrecalc(s, o) && !o.precalcGrade) return false;
   if (o.skip) return answered;
   return !!(o.course && (s === "World language" ? o.lvl : true) && o.level && o.grade) && answered;
 }
@@ -179,6 +190,19 @@ function gaps(g) {
   return { un, partial };
 }
 
+function historyYearsBlock(g) {
+  const value = sub(g, "History").historyYears;
+  return `<div class="subj"><h3>History credit</h3><div class="q">By the end of this school year, how many full years of high school history or social studies will your student have completed?</div>
+    <p class="hint">Include classes from any school. Count this year’s class only if you expect it to earn a full year of credit.</p><div class="chips">` +
+    [[0, 'None'], [1, '1 year'], [2, '2 years'], [3, '3 or more years'], ['unknown', 'Not sure']].map(([n, label]) =>
+      chipH(value === n, `data-act="historyyears" data-g="${g}" data-s="History" data-v="${n}"`, label)).join('') + '</div></div>';
+}
+
+function asksPastPrecalc(s, o) {
+  return s === "Math" && (o.done || []).includes("Pre-Calculus") &&
+    (o.skip || !/^(?:AP )?Calculus(?: (?:AB|BC))?$/i.test(o.course === "Other" ? o.other || "" : o.course || ""));
+}
+
 function doneBlock(g, s, o, d) {
   const at = `data-g="${g}" data-s="${s}"`, picked = o.done || [], single = d.opts.length === 1;
   let h = `<div class="q">${d.q}</div><div class="chips">` +
@@ -186,7 +210,13 @@ function doneBlock(g, s, o, d) {
     chipH(o.doneAnswered && !picked.length, `data-act="donenone" ${at}`, single ? 'Not yet' : 'None of these yet', 'ghost') + `</div>`;
   h += s === "History"
     ? `<p class="hint">This helps us suggest the next history class based on what your student has already completed.</p>`
+    : s === "English" ? `<p class="hint">This helps us avoid suggesting a class your student has already taken.</p>`
     : `<p class="hint">This helps us pick the right next class, since these can be taken in any order.</p>`;
+  if (asksPastPrecalc(s, o)) {
+    h += '<div class="q">What grade did your student earn in Pre-Calculus?</div><div class="chips">' +
+      GRADES.concat(["Different scale", "Not sure"]).map(x =>
+        chipH(o.precalcGrade === x, `data-act="pastprecalc" ${at} data-v="${x}"`, x)).join('') + '</div>';
+  }
   if (!single && o.doneAnswered) h += `<button class="linkbtn" data-act="closeblock" ${at}>Done</button>`;
   return h;
 }
@@ -196,6 +226,7 @@ function subjBlock(g, s, cur) {
   if (ok && !st.open[id]) {
     const lvl = isAP(o.course) || !o.level ? '' : ` · ${esc(o.level)}`;     // AP courses: don't repeat "AP · AP"
     let txt = o.skip ? 'Not taken' : `${courseLabel(o)}${lvl} · ${esc(o.grade)}`;
+    if (asksPastPrecalc(s, o)) txt += ` · Pre-Calculus grade: ${esc(o.precalcGrade)}`;
     if (o.done && o.done.length) txt += ` · also finished ${o.done.map(esc).join(', ')}`;
     return `<div class="subj done"><div class="summary"><span><strong style="color:var(--head)">${s}</strong><br>${txt}</span><button class="linkbtn" data-act="edit" data-id="${id}">Edit</button></div></div>`;
   }
@@ -250,11 +281,13 @@ app.addEventListener('click', e => {
   const a = b.dataset.act, g = b.dataset.g, s = b.dataset.s, v = b.dataset.v;
   if (a === "again") { reset(); return; }
   if (a === "grade") { setGrade(+v); }
+  if (a === "historyyears") { sub(g, s).historyYears = v === 'unknown' ? v : +v; }
+  if (a === "pastprecalc") { sub(g, s).precalcGrade = v; }
   if (a === "course") {
     const o = sub(g, s); o.skip = false;
-    if (o.course !== v) { o.course = v; o.level = isAP(v) ? "AP" : null; o.levelAuto = false; o.grade = null; o.lvl = null; o.done = []; o.doneAnswered = false; }
+    if (o.course !== v) { o.course = v; o.level = isAP(v) ? "AP" : null; o.levelAuto = false; o.grade = null; o.lvl = null; const d = doneOpts(s, o); o.done = d ? (o.done || []).filter(c => d.opts.includes(c)) : []; o.doneAnswered = o.done.length > 0; }
   }
-  if (a === "skip") { sub(g, s); st.years[g].subj[s] = { skip: true }; st.open[g + '|' + s] = false; }
+  if (a === "skip") { sub(g, s); const o = sub(g, s); st.years[g].subj[s] = { skip: true, historyYears: o.historyYears, done: o.done || [], doneAnswered: !!(o.done || []).length, precalcGrade: o.precalcGrade }; st.open[g + '|' + s] = false; }
   if (a === "done") {
     const o = sub(g, s), d = doneOpts(s, o); o.done = o.done || [];
     const i = o.done.indexOf(v); if (i < 0) o.done.push(v); else o.done.splice(i, 1);
@@ -289,6 +322,7 @@ function setGrade(nv) {
     st.years[nv] = st.years[st.grade]; delete st.years[st.grade];
     const en = st.years[nv].subj.English;
     if (en && en.course && en.course !== 'Other' && !coursesFor(nv, 'English').includes(en.course)) st.years[nv].subj.English = {};
+    if (nv === 8 && st.years[nv].subj.History) delete st.years[nv].subj.History.historyYears;
     st.open = {}; st.nudge = {};
   }
   st.grade = nv;
@@ -330,9 +364,16 @@ function buildRecord() {
     const Y = yr(y.g), subjects = [];
     for (const s of Object.keys(SUBJECTS)) {
       const o = Y.subj[s]; if (!o) continue;
-      if (o.skip) subjects.push({ subject: s, course: null, other_name: null, language_level: null, level: null, grade: null, completed_courses: o.done || [], not_taken: true });
+      const facts = {};
+      if (s === "History" && y.g >= 9) facts.history_years = o.historyYears ?? null;
+      if (asksPastPrecalc(s, o)) facts.completed_precalculus_grade = o.precalcGrade === "Not sure" ? "Not yet" : (o.precalcGrade || null);
+      if (s === "History" && o.historyYears !== undefined && !o.course && !o.skip) {
+        subjects.push({ subject: s, completed_courses: [], not_taken: true, ...facts });
+        continue;
+      }
+      if (o.skip) subjects.push({ subject: s, course: null, other_name: null, language_level: null, level: null, grade: null, completed_courses: o.done || [], not_taken: true, ...facts });
       else if (o.course) subjects.push({ subject: s, course: o.course, other_name: o.course === "Other" ? ((o.other || '').trim() || null) : null,
-        language_level: o.lvl || null, level: o.level || null, grade: o.grade || null, completed_courses: o.done || [], not_taken: false });
+        language_level: o.lvl || null, level: o.level || null, grade: o.grade || null, completed_courses: o.done || [], not_taken: false, ...facts });
     }
     const extra_classes = Y.extras.filter(e => e.name.trim()).map(e => ({ name: e.name.trim(), level: e.level || null, grade: e.grade || null }));
     return { grade: y.g, is_current_year: y.current, subjects, extra_classes };

@@ -97,4 +97,30 @@ s.ctx.setup(); assert.equal(s.state.rows.length, 1);
 assert.equal(s.post({ record: recFor(9) }).ok, true);
 assert.equal(s.state.rows.length, 2); ok('setup saves the sheet ID; web requests work without an active spreadsheet');
 
+const routes = createGas();
+const senior = recFor(11);
+senior.years[0].subjects = [
+  S('English','AP Language',{grade:'B+',level:'AP'}),
+  S('Math','Other',{other_name:'Statistics',completed_courses:['Pre-Calculus'],completed_precalculus_grade:'B+'}),
+  S('History','Other',{other_name:'Global Studies',history_years:3})
+];
+r = routes.post({record:senior});
+assert(r.ok);
+assert.equal(r.preview.items.find(x => x.subject === 'History').label,'Optional elective');
+assert.equal(r.preview.items.find(x => x.subject === 'English').label,'AP Literature and Composition');
+assert.equal(r.preview.items.find(x => x.subject === 'Math').label,'AP Calculus AB');
+const resultsMail = routes.state.emails.find(x => x.to === 'pat@example.com');
+assert.match(resultsMail.body,/Optional elective/);
+assert.match(resultsMail.body,/AP Psychology or another elective/);
+assert.match(resultsMail.body,/AP Literature and Composition/);
+assert.match(resultsMail.body,/AP Calculus AB/);
+const routesSaved = routes.state.rows[1][H('This year’s classes (self-reported)')];
+assert.match(routesSaved,/completed Pre-Calculus grade: B\+/);
+assert.match(routesSaved,/history credit by year end: 3\+ years/);
+ok('new facts survive validation and produce the same suggestions in stored record and mock family email');
+
+senior.years[0].subjects[2].history_years = 4;
+assert.equal(routes.post({record:senior}).ok,false);
+ok('invalid history credit input is rejected');
+
 console.log(`\nall ${n} backend checks passed`);

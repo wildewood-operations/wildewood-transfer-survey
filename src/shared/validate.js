@@ -12,7 +12,7 @@ var Validate = (function () {
   var GRADES = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F', 'Pass', 'Different scale', 'Not yet'];
   // Courses a parent can tick as already finished (Geometry/Algebra II and the lab sciences can
   // be taken in any order, so the current class alone doesn't say what's next).
-  var COMPLETED_OK = ['Pre-Algebra', 'Algebra I', 'Geometry', 'Algebra II', 'Pre-Calculus', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'Environmental Science', 'Modern World History', 'U.S. History I', 'U.S. History II'];
+  var COMPLETED_OK = ['Pre-Algebra', 'Algebra I', 'Geometry', 'Algebra II', 'Pre-Calculus', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'Environmental Science', 'Modern World History', 'U.S. History I', 'U.S. History II', 'AP Language', 'AP Literature'];
 
   function str(v, max, field) {
     if (v === null || v === undefined) return null;
@@ -50,13 +50,18 @@ var Validate = (function () {
         var notTaken = s.not_taken === true;
         var course = notTaken ? null : str(s.course, 120, 'class name');
         if (!notTaken && !course) throw new ValidationError('A class is missing its name.');
+        var past = completed(s.completed_courses);
+        var historyYears = subject === 'History' && grade >= 9 ? oneOf(s.history_years, [0, 1, 2, 3, 'unknown'], 'history credit') : null;
+        var precalcGrade = subject === 'Math' && past.indexOf('Pre-Calculus') >= 0 ? oneOf(s.completed_precalculus_grade, GRADES, 'Pre-Calculus grade') : null;
         return {
           subject: subject, course: course,
           other_name: course === 'Other' ? str(s.other_name, 120, 'class name') : null,
           language_level: subject === 'World language' && !notTaken ? oneOf(s.language_level, LANG_LEVELS, 'language level') : null,
           level: notTaken ? null : oneOf(s.level, LEVELS, 'course level'),
           grade: notTaken ? null : oneOf(s.grade, GRADES, 'grade'),
-          completed_courses: completed(s.completed_courses),
+          completed_courses: past,
+          ...(subject === 'History' && historyYears !== null ? { history_years: historyYears } : {}),
+          ...(precalcGrade !== null ? { completed_precalculus_grade: precalcGrade } : {}),
           not_taken: notTaken
         };
       });

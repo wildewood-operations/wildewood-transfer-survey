@@ -16,7 +16,7 @@ var Validate = (function () {
   var GRADES = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F', 'Pass', 'Different scale', 'Not yet'];
   // Courses a parent can tick as already finished (Geometry/Algebra II and the lab sciences can
   // be taken in any order, so the current class alone doesn't say what's next).
-  var COMPLETED_OK = ['Pre-Algebra', 'Algebra I', 'Geometry', 'Algebra II', 'Pre-Calculus', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'Environmental Science', 'Modern World History', 'U.S. History I', 'U.S. History II'];
+  var COMPLETED_OK = ['Pre-Algebra', 'Algebra I', 'Geometry', 'Algebra II', 'Pre-Calculus', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'Environmental Science', 'Modern World History', 'U.S. History I', 'U.S. History II', 'AP Language', 'AP Literature'];
 
   function str(v, max, field) {
     if (v === null || v === undefined) return null;
@@ -54,13 +54,18 @@ var Validate = (function () {
         var notTaken = s.not_taken === true;
         var course = notTaken ? null : str(s.course, 120, 'class name');
         if (!notTaken && !course) throw new ValidationError('A class is missing its name.');
+        var past = completed(s.completed_courses);
+        var historyYears = subject === 'History' && grade >= 9 ? oneOf(s.history_years, [0, 1, 2, 3, 'unknown'], 'history credit') : null;
+        var precalcGrade = subject === 'Math' && past.indexOf('Pre-Calculus') >= 0 ? oneOf(s.completed_precalculus_grade, GRADES, 'Pre-Calculus grade') : null;
         return {
           subject: subject, course: course,
           other_name: course === 'Other' ? str(s.other_name, 120, 'class name') : null,
           language_level: subject === 'World language' && !notTaken ? oneOf(s.language_level, LANG_LEVELS, 'language level') : null,
           level: notTaken ? null : oneOf(s.level, LEVELS, 'course level'),
           grade: notTaken ? null : oneOf(s.grade, GRADES, 'grade'),
-          completed_courses: completed(s.completed_courses),
+          completed_courses: past,
+          ...(subject === 'History' && historyYears !== null ? { history_years: historyYears } : {}),
+          ...(precalcGrade !== null ? { completed_precalculus_grade: precalcGrade } : {}),
           not_taken: notTaken
         };
       });
@@ -119,7 +124,17 @@ var Placement = (function () {
 
   var LOW = ['C-', 'D', 'F'];
   var AP_READY = ['A+', 'A', 'A-', 'B+'];
-  function isAP(c) { return /^AP\b/.test(c || ''); }
+  function apReady(grade) { return AP_READY.indexOf(grade) >= 0; }
+  function courseName(o) { return o.course === 'Other' ? o.other_name : o.course; }
+  function languageArtsKey(o) {
+    var name = (courseName(o) || '').trim();
+    if (/^AP (?:English )?Lit(?:erature)?(?: (?:and|&) Composition)?$/i.test(name)) return 'lit';
+    if (/^AP (?:English )?Lang(?:uage)?(?: (?:and|&) Composition)?$/i.test(name)) return 'lang';
+    if (/^English(?: Language Arts)? 10$/i.test(name)) return '10';
+    if (/^English(?: Language Arts)? 11$/i.test(name)) return '11';
+    return null;
+  }
+  function isPrecalculus(name) { return /^pre[ -]?calc(?:ulus)?$/i.test((name || '').trim()); }
   function item(subject, label, note, review) { return { subject: subject, label: label, note: note || null, review: !!review }; }
 
   // ---- Math ----------------------------------------------------------------
@@ -155,7 +170,8 @@ var Placement = (function () {
   function previewMath(o, e) {
     var done = new Set();
     function add(c) { (MATH_IMPLIES[c] || []).forEach(function (k) { done.add(k); }); }
-    if (!o.not_taken) add(o.course);
+    var currentPrecalc = !o.not_taken && isPrecalculus(courseName(o));
+    if (!o.not_taken) add(currentPrecalc ? 'Pre-Calculus' : (/^(?:AP )?Calculus(?: (?:AB|BC))?$/i.test(courseName(o) || '') ? 'Calculus' : o.course));
     (o.completed_courses || []).forEach(add);
     var label = nextMath(done);
     if (!label) return item('Math', 'We’ll talk about options', 'AP Calculus is the top math course we offer, so we’ll plan the next step with you.', true);
@@ -174,6 +190,12 @@ var Placement = (function () {
     if (!o.not_taken && /^STAG /.test(o.course || '')) {
       review = true;
       note = 'STAG combines several courses, so we’ll confirm the right next class with you.';
+    }
+    if (label === 'AP Calculus AB') {
+      var precalcGrade = currentPrecalc ? o.grade : o.completed_precalculus_grade;
+      if (!apReady(precalcGrade)) return item('Math', 'We’ll talk about next math options',
+        'We look for a B+ or higher in Pre-Calculus before suggesting AP Calculus. We’ll review the best next step with you.', true);
+      note = (note ? note + ' ' : '') + 'AP Calculus is an option with a B+ or higher in Pre-Calculus. We’ll confirm after reviewing records.';
     }
     return item('Math', label, note, review);
   }
@@ -217,30 +239,36 @@ var Placement = (function () {
   }
 
   // ---- History -------------------------------------------------------------
-  // Like math and science, history isn't one class per grade: a junior in World History may have
-  // finished U.S. History already. Rule: continue U.S. History first (I, then II), then fill in
-  // world history if it's missing, and AP Psychology senior year.
+  // Sequence equivalencies guide the next class, not the number of credits earned.
+  // AP U.S. History can cover both U.S. topics without counting as two years.
   var HIST_IMPLIES = {
     'Modern World History': ['world'], 'World History': ['world'], 'AP World History': ['world'],
     'U.S. History I': ['us1'], 'U.S. History II': ['us1', 'us2'], 'AP U.S. History': ['us1', 'us2']
   };
-  var HIST_STANDARD_GRADE = { 'Modern World History': 9, 'U.S. History I': 10, 'U.S. History II': 11, 'AP Psychology': 12 };
+  var HIST_STANDARD_GRADE = { 'Modern World History': 9, 'U.S. History I': 10, 'U.S. History II': 11 };
 
   function previewHistory(o, e) {
-    var done = new Set();
-    function add(c) { (HIST_IMPLIES[c] || []).forEach(function (k) { done.add(k); }); }
-    if (!o.not_taken) add(o.course);
-    (o.completed_courses || []).forEach(add);
+    var done = new Set(), namedYears = new Set();
+    function add(c) {
+      var topics = HIST_IMPLIES[c];
+      if (!topics) return;
+      topics.forEach(function (k) { done.add(k); });
+      namedYears.add(topics[0] === 'world' ? 'world' : c);
+    }
+    if (!o.not_taken && e > 9) add(o.course);
+    if (e > 9) (o.completed_courses || []).forEach(add);
+    var years = o.history_years === 'unknown' ? 0 : typeof o.history_years === 'number' ? o.history_years : namedYears.size;
+    if (e > 9 && years >= 3) return item('History', 'Optional elective',
+      'Based on the credits reported, no additional history is required. Your student can explore AP Psychology or another elective, depending on grade and availability.');
     var label, note = null, review = false;
-    if (!done.has('us1') && !done.has('us2')) label = done.has('world') ? 'U.S. History I' : 'Modern World History';
-    else if (!done.has('us1')) label = 'U.S. History I';
+    if (!done.has('us1')) label = done.has('world') ? 'U.S. History I' : 'Modern World History';
     else if (!done.has('us2')) label = 'U.S. History II';
-    else if (!done.has('world') && e < 12) { label = 'Modern World History'; note = 'Your student has finished U.S. History, so world history comes next.'; }
-    else label = 'AP Psychology';
-    if (label === 'AP Psychology' && e < 12) { review = true; note = 'AP Psychology is a senior course, so we’ll talk about options.'; }
-    else if (!note && e > HIST_STANDARD_GRADE[label]) {
+    else if (!done.has('world')) { label = 'Modern World History'; note = 'Your student has covered U.S. History, so world history is one option for their remaining history credit.'; }
+    else return item('History', 'We’ll confirm remaining history credit',
+      'Your student has covered the usual topics. We’ll check how many years are on their transcript and discuss options.', true);
+    if (e > HIST_STANDARD_GRADE[label]) {
       review = true;
-      note = e === 11 && label === 'U.S. History I' && done.has('world')
+      if (!note) note = e === 11 && label === 'U.S. History I' && done.has('world')
         ? 'U.S. History I in grade 11 and U.S. History II in grade 12 is another way to complete our history sequence. We’ll confirm the plan with you.'
         : 'This differs from our usual history sequence. We’ll work with you to plan the next courses.';
     }
@@ -251,14 +279,21 @@ var Placement = (function () {
 
   // ---- English -------------------------------------------------------------
   var ELA = { 9: 'English Language Arts 9', 10: 'English Language Arts 10 (American literature)', 11: 'English Language Arts 11', 12: 'English Language Arts 12' };
-  var AP_ELA = { 11: 'AP Language and Composition', 12: 'AP Literature and Composition' };
   function previewEnglish(o, e) {
-    if (e >= 11) {
-      // DECIDED: AP Language replaces English 11, and AP Literature replaces English 12, for students
-      // in AP English now, or with strong Honors work (A-/B+ or better).
-      if (o.level === 'AP' || isAP(o.course)) return item('English', AP_ELA[e], 'In place of ' + ELA[e] + ', based on your student’s current AP class. We’ll confirm.');
-      if (o.level === 'Honors' && AP_READY.indexOf(o.grade) >= 0) return item('English', AP_ELA[e], 'In place of ' + ELA[e] + ', based on strong Honors work. We’ll confirm when we review your student’s records.');
+    var current = languageArtsKey(o);
+    var earlier = o.completed_courses || [];
+    if (current === 'lit' || earlier.indexOf('AP Literature') >= 0) {
+      return item('English', 'We’ll plan the next English course',
+        'Your student won’t need to repeat AP Literature. We’ll review their records and discuss the next English option.', true);
     }
+    if (!o.not_taken && apReady(o.grade)) {
+      if (e === 11 && current === '10' && earlier.indexOf('AP Language') < 0) return item('English', 'AP Language and Composition',
+        'An option for junior year with a B+ or higher in English 10. We’ll confirm after reviewing records.');
+      if (e === 12 && (current === '11' || current === 'lang')) return item('English', 'AP Literature and Composition',
+        'An option for senior year with a B+ or higher in English 11 or AP Language. We’ll confirm after reviewing records.');
+    }
+    if (e === 11 && current === 'lang') return item('English', ELA[e],
+      'AP Literature is usually a senior course. We’ll review the best junior-year English option with you.', true);
     return item('English', ELA[e]);
   }
 
@@ -272,6 +307,7 @@ var Placement = (function () {
       var o = by(pair[0]);
       if (!o) { items.push(item(pair[0], 'We’ll confirm with you', 'We didn’t get enough to suggest a class yet.', true)); return; }
       var it = pair[1](o, e);
+      if (it.label === 'Optional elective') { items.push(it); return; }
       if (!o.not_taken && o.grade && (LOW.indexOf(o.grade) >= 0 || o.grade === 'Different scale')) {
         it.review = true;
         it.note = (it.note ? it.note + ' ' : '') + (o.grade === 'Different scale' ? 'We’ll translate your school’s grading scale.' : 'We’ll look at this term’s grade together before confirming.');
@@ -441,6 +477,8 @@ function classesText_(rec) {
   var y = rec.years[0], lines = [];
   y.subjects.forEach(function (s) {
     var fin = s.completed_courses && s.completed_courses.length ? ' · finished: ' + s.completed_courses.join(', ') : '';
+    if (typeof s.history_years === 'number') fin += ' · history credit by year end: ' + (s.history_years === 3 ? '3+ years' : s.history_years + ' year(s)');
+    if (s.completed_precalculus_grade) fin += ' · completed Pre-Calculus grade: ' + s.completed_precalculus_grade;
     if (s.not_taken) { lines.push(s.subject + ': not taking' + fin); return; }
     var name = (s.course === 'Other' ? (s.other_name || 'Other') : s.course) + (s.language_level ? ' ' + s.language_level : '');
     lines.push(s.subject + ': ' + name + (s.level ? ' (' + s.level + ')' : '') + (s.grade ? ' – ' + s.grade : '') + fin);
@@ -493,11 +531,12 @@ function familyEmail_(rec) {
   var next = 'Our team will review what you shared and follow up to confirm placement. ' + replyLine_();
   var apply = 'Applications for our founding class are due ' + SETTINGS.APPLICATION_DEADLINE + '.';
   var intro = 'Here’s a first look at what grade ' + pv.entering_grade + ' could look like for ' + kid + '. These are suggestions, not final placements.';
-  var lines = pv.items.map(function (i) { return '  • ' + i.subject + ': ' + i.label + (i.review ? ' (we’ll confirm together)' : ''); });
+  function shareNote(i) { return i.note && (i.label === 'Optional elective' || i.label === 'We’ll plan the next English course'); }
+  var lines = pv.items.map(function (i) { return '  • ' + i.subject + ': ' + i.label + (shareNote(i) ? ' — ' + oneLine_(i.note) : i.review ? ' (we’ll confirm together)' : ''); });
   var rows = pv.items.map(function (i) {
     return '<tr><th scope="row" align="left" style="padding:10px 8px 10px 0;border-bottom:1px solid #e8e0d8;font-size:13px;font-weight:600;color:#315846;vertical-align:top">' + esc_(i.subject) +
       '</th><td style="padding:10px 0;border-bottom:1px solid #e8e0d8;font-size:13px;vertical-align:top">' + esc_(i.label) +
-      (i.review ? '<br><span style="font-size:12px;color:#59635d">We’ll confirm together</span>' : '') + '</td></tr>';
+      (shareNote(i) ? '<br><span style="font-size:12px;color:#59635d">' + esc_(oneLine_(i.note)) + '</span>' : i.review ? '<br><span style="font-size:12px;color:#59635d">We’ll confirm together</span>' : '') + '</td></tr>';
   }).join('');
   var html = emailCard_(
     '<h1 style="font-size:21px;font-weight:500;line-height:1.3;margin:0 0 9px;color:#293a31">Thanks, ' + esc_(first) + '!</h1>' +
