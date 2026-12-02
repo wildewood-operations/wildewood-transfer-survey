@@ -83,8 +83,13 @@ function allowRate_() {
   return n <= SETTINGS.RATE_LIMIT.max;
 }
 
+function submissionsSpreadsheet_() {
+  var id = PropertiesService.getScriptProperties().getProperty('SUBMISSIONS_SPREADSHEET_ID');
+  if (!id) throw new Error('Run setup from the submissions spreadsheet before deploying.');
+  return SpreadsheetApp.openById(id);
+}
 function sheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = submissionsSpreadsheet_();
   var sh = ss.getSheetByName(SETTINGS.SHEET_NAME) || ss.insertSheet(SETTINGS.SHEET_NAME);
   if (sh.getLastRow() === 0) {
     sh.appendRow(HEADERS);
@@ -167,7 +172,7 @@ function familyEmail_(rec) {
 function ownerEmail_(rec, sheet, row, to) {
   var pv = rec.placement_preview;
   // Opens the exact row. Only people the Sheet is shared with can open it; no personal data in the link.
-  var link = SpreadsheetApp.getActiveSpreadsheet().getUrl() + '#gid=' + sheet.getSheetId() + '&range=A' + row;
+  var link = sheet.getParent().getUrl() + '#gid=' + sheet.getSheetId() + '&range=A' + row;
   var lines = [
     'Student: ' + oneLine_(rec.student_name),
     'Applying for grade: ' + (rec.current_grade + 1) + ' (currently grade ' + rec.current_grade + ')',
@@ -209,11 +214,14 @@ function sendEmails_(rec, sheet, row) {
 
 // ---- Run these once from the editor ------------------------------------------------------
 // setup(): creates the Submissions tab and asks you to approve the two permissions
-// (this spreadsheet only, and sending email as you).
+// (Google Sheets access and sending email as you). Only the saved sheet ID is used by doPost.
 function setup() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('Run setup from the spreadsheet-bound script editor.');
+  PropertiesService.getScriptProperties().setProperty('SUBMISSIONS_SPREADSHEET_ID', ss.getId());
   sheet_();
   MailApp.getRemainingDailyQuota();
-  Logger.log('Ready. Submissions will appear in: ' + SpreadsheetApp.getActiveSpreadsheet().getUrl());
+  Logger.log('Ready. Submissions will appear in: ' + ss.getUrl());
 }
 
 // sendTestEmail(): sends YOU the family confirmation exactly as a family would get it, with a

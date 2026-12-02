@@ -78,6 +78,11 @@ extra.post({ record: recFor(9) });
 assert.equal(extra.state.emails.find(m => /New transfer/.test(m.subject)).to, 'shay@example.org,liaison@example.org'); ok('NOTIFY_EMAILS adds a liaison later without code changes');
 const t = createGas({ owner: 'shay@example.org' }); t.ctx.sendTestEmail();
 assert.equal(t.state.emails.length, 1); assert(/^\[TEST\]/.test(t.state.emails[0].subject)); assert.equal(t.state.emails[0].to, 'shay@example.org'); assert.equal(t.state.rows.length, 0); ok('sendTestEmail() mails you a sample, writes nothing');
-const s = createGas(); s.ctx.setup(); assert.equal(s.state.rows.length, 1); ok('setup() creates the header row');
+const s = createGas({ props: { SUBMISSIONS_SPREADSHEET_ID: '' } });
+assert.equal(s.post({ record: recFor(9) }).code, 'server');
+assert.equal(s.state.rows.length, 0); assert.equal(s.state.emails.length, 0);
+s.ctx.setup(); assert.equal(s.state.rows.length, 1);
+assert.equal(s.post({ record: recFor(9) }).ok, true);
+assert.equal(s.state.rows.length, 2); ok('setup saves the sheet ID; web requests work without an active spreadsheet');
 
 console.log(`\nall ${n} backend checks passed`);

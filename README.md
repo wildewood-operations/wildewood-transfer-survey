@@ -35,7 +35,7 @@ The local preview runs the real `apps-script/Code.gs` in a sandbox and prints em
 **1. Make the Sheet and the script**
 1. Create a new Google Sheet in the school's Drive, named e.g. "Transfer survey submissions". Share it only with the Head of School and COO.
 2. In the Sheet: **Extensions > Apps Script**. Delete what's there, paste all of `apps-script/Code.gs`, and save.
-3. Pick `setup` in the function menu and click **Run**. Approve the two permissions (this spreadsheet only; send email as you). A "Submissions" tab appears.
+3. Pick `setup` in the function menu and click **Run**. Approve Google Sheets access and permission to send email as the deploying account. Google requires the broader Sheets scope to open a spreadsheet by ID from a web app; the code opens only the ID saved by setup. Use a school-managed account with access limited to the files it needs. A "Submissions" tab appears.
 4. Pick `sendTestEmail` and **Run**. Check your inbox (and spam) for "[TEST] We received your information", with info@ on cc.
 
 **2. Publish the script as a web app**
