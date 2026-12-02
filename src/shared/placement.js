@@ -34,6 +34,11 @@ var Placement = (function () {
     'Integrated Math I': ['alg1'],
     'Integrated Math II': ['alg1', 'geo'],
     'Integrated Math III': ['alg1', 'geo', 'alg2'],
+    // Canton High School's STAG courses combine Algebra, Geometry, Statistics and Precalculus.
+    // Conservative mapping; always flagged for the team to confirm.
+    'STAG I (Algebra/Geometry/Statistics)': ['alg1'],
+    'STAG II (Algebra 2/Geometry/Statistics)': ['alg1', 'geo'],
+    'STAG III (Algebra 2/Precalculus/Statistics)': ['alg1', 'geo', 'alg2'],
     'Pre-Calculus': ['alg1', 'geo', 'alg2', 'pre'],
     'Calculus': ['alg1', 'geo', 'alg2', 'calc'],
     'AP Calculus AB': ['alg1', 'geo', 'alg2', 'pre', 'calc'],
@@ -68,6 +73,10 @@ var Placement = (function () {
     if (!o.not_taken && /^Integrated Math/.test(o.course || '')) {
       review = true;
       note = (note ? note + ' ' : '') + 'We’ll confirm how your student’s integrated math lines up with our courses.';
+    }
+    if (!o.not_taken && /^STAG /.test(o.course || '')) {
+      review = true;
+      note = 'STAG combines several courses, so we’ll confirm the right next class with you.';
     }
     return item('Math', label, note, review);
   }

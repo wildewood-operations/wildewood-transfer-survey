@@ -64,7 +64,7 @@ The local preview runs the real `apps-script/Code.gs` in a sandbox and prints em
 
 ## Placement rules (`src/shared/placement.js`)
 Placement is by **sequence, not grade**: the next course is the next one the student hasn't finished.
-- **Math (decided):** Algebra I, then Geometry and Algebra II in either order, then Pre-Calculus, then AP Calculus AB. Every family is asked which of Algebra I, Geometry, Algebra II and Pre-Calculus are already finished. Integrated Math I, II and III count as Algebra I, Geometry and Algebra II, and are flagged for the team to confirm. *Assumption: AP Calculus AB follows Pre-Calculus.*
+- **Math (decided):** Algebra I, then Geometry and Algebra II in either order, then Pre-Calculus, then AP Calculus AB. Every family is asked which of Algebra I, Geometry, Algebra II and Pre-Calculus are already finished. Integrated Math I, II and III count as Algebra I, Geometry and Algebra II, and are flagged for the team to confirm. Canton High School's STAG I, II and III (Algebra/Geometry/Statistics; Algebra 2/Geometry/Statistics; Algebra 2/Precalculus/Statistics) map the same way and are always flagged. *Assumption: AP Calculus AB follows Pre-Calculus.*
 - **Science:** Biology, Chemistry, Physics in any order, then Environmental Science.
 - **English (decided):** by grade; AP Language replaces English 11 and AP Literature replaces English 12 for students in AP English now, or Honors with A-/B+ or better.
 - **Spanish:** I, II, III; none in grade 12. Other languages are flagged for a conversation.

@@ -13,7 +13,7 @@ const API_URL = window.WW_API_URL || '';
 
 const SUBJECTS = {
   "English": ["English 8", "English 9", "English 10", "English 11", "English 12", "AP Language", "AP Literature"],
-  "Math": ["Pre-Algebra", "Algebra I", "Geometry", "Algebra II", "Integrated Math I", "Integrated Math II", "Integrated Math III", "Pre-Calculus", "Calculus", "AP Calculus AB", "AP Calculus BC", "Statistics", "AP Statistics"],
+  "Math": ["Pre-Algebra", "Algebra I", "Geometry", "Algebra II", "Integrated Math I", "Integrated Math II", "Integrated Math III", "STAG I (Algebra/Geometry/Statistics)", "STAG II (Algebra 2/Geometry/Statistics)", "STAG III (Algebra 2/Precalculus/Statistics)", "Pre-Calculus", "Calculus", "AP Calculus AB", "AP Calculus BC", "Statistics", "AP Statistics"],
   "Science": ["Physical Science", "Earth Science", "Biology", "Chemistry", "Physics", "Environmental Science", "AP Biology", "AP Chemistry", "AP Physics"],
   "History": ["World History", "Modern World History", "U.S. History I", "U.S. History II", "Civics", "AP U.S. History", "AP World History", "Psychology"],
   "World language": ["Spanish", "French", "Latin", "Mandarin", "Portuguese"]

@@ -39,6 +39,13 @@ assert.equal(get(pv, 'Math').label, 'Pre-Calculus'); assert(get(pv, 'Math').revi
 pv = buildPreview(rec(9, [subj('Math', 'Integrated Math II', { completed_courses: ['Algebra II'] })]));
 assert.equal(get(pv, 'Math').label, 'Pre-Calculus'); ok('Integrated Math II plus Algebra II -> Pre-Calculus');
 
+pv = buildPreview(rec(9, [subj('Math', 'STAG I (Algebra/Geometry/Statistics)')]));
+assert.equal(get(pv, 'Math').label, 'Geometry'); assert(get(pv, 'Math').review && /STAG/.test(get(pv, 'Math').note)); ok('STAG I -> likely Geometry, flagged to confirm');
+pv = buildPreview(rec(10, [subj('Math', 'STAG III (Algebra 2/Precalculus/Statistics)')]));
+assert.equal(get(pv, 'Math').label, 'Pre-Calculus'); assert(get(pv, 'Math').review); ok('STAG III -> likely Pre-Calculus, flagged to confirm');
+pv = buildPreview(rec(10, [subj('Math', 'STAG III (Algebra 2/Precalculus/Statistics)', { completed_courses: ['Pre-Calculus'] })]));
+assert.equal(get(pv, 'Math').label, 'AP Calculus AB'); ok('STAG III plus finished Pre-Calculus -> AP Calculus AB, flagged');
+
 // --- Science: any order -----------------------------------------------------------------------
 pv = buildPreview(rec(9, [subj('Science', 'Biology')]));
 assert.equal(get(pv, 'Science').label, 'Chemistry'); ok('Biology -> Chemistry');
