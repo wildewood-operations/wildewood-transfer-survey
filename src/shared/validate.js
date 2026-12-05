@@ -34,12 +34,33 @@ var Validate = (function () {
     return out;
   }
 
+  function priorCoursework(v, currentGrade) {
+    if (v == null) return [];
+    if (!Array.isArray(v) || v.length > Math.max(0, currentGrade - 9)) {
+      throw new ValidationError('Please check the past grade levels in the class list.');
+    }
+    var seen = [];
+    return v.map(function (y) {
+      if (!y || !Number.isInteger(y.grade) || y.grade < 9 || y.grade >= currentGrade || seen.indexOf(y.grade) >= 0 ||
+          !Array.isArray(y.courses) || y.courses.length > 60) {
+        throw new ValidationError('Please check the past grade levels and course names.');
+      }
+      seen.push(y.grade);
+      var courses = [];
+      y.courses.forEach(function (c) {
+        var name = str(c, 120, 'past course name');
+        if (name && courses.indexOf(name) < 0) courses.push(name);
+      });
+      return { grade: y.grade, courses: courses };
+    }).filter(function (y) { return y.courses.length; }).sort(function (a, b) { return a.grade - b.grade; });
+  }
+
   function validateRecord(raw) {
     if (!raw || typeof raw !== 'object') throw new ValidationError('We couldn’t read that submission. Please try again.');
     var grade = raw.current_grade;
     if ([8, 9, 10, 11].indexOf(grade) < 0) throw new ValidationError('Please pick your student’s current grade.');
 
-    // One page: this year's classes only.
+    // Keep placement inputs separate from the optional, names-only prior coursework.
     if (!Array.isArray(raw.years) || raw.years.length !== 1)
       throw new ValidationError('Something is missing from the class list. Please go back and check this year’s classes.');
 
@@ -71,6 +92,7 @@ var Validate = (function () {
       return { grade: grade, is_current_year: true, subjects: subjects, extra_classes: extra_classes };
     });
 
+    var prior = priorCoursework(raw.prior_coursework, grade);
     var cs = raw.current_school || {};
     var schoolName = str(cs.name, 120, 'current school');
     if (!schoolName) throw new ValidationError('Pick your student’s current school, or choose Something else.');
@@ -85,6 +107,7 @@ var Validate = (function () {
     return {
       current_grade: grade,
       years: years,
+      ...(prior.length ? { prior_coursework: prior } : {}),
       current_school: { name: schoolName, other_name: schoolName === 'Another school' ? str(cs.other_name, 120, 'school name') : null },
       student_name: student, parent_name: parent, parent_email: email,
       parent_phone: str(raw.parent_phone, 40, 'phone'),

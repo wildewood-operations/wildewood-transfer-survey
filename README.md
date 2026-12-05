@@ -4,7 +4,7 @@ Wildewood Secondary School's transfer survey. A parent answers one short page ab
 
 **Cost: free.** The page is hosted on **GitHub Pages**. Submissions go to a **Google Apps Script** that runs as your Google account. No billing account, no servers, no passwords stored anywhere.
 
-- **No transcript uploads.** Families self-report; the team gets records later through the application.
+- **No transcript uploads in the survey.** Families include the transcript with their application. Applicants entering grades 11 or 12 can list course names by prior high-school year; only current-year classes ask for grades. Past years are optional and appear in the staff summary.
 - **Where submissions live:** a private Google Sheet you own. Whoever you share it with can see them, so share it with the Head of School and COO only.
 - **Emails:** sent from the Google account that runs the script, with `info@wildewoodschool.org` as cc on the staff notification and as cc and reply-to on the family confirmation. Apps Script's MailApp can send but cannot read mail.
 - **Privacy:** nothing personal in any URL, no cookies, no analytics. The page may only contact itself and the school's Apps Script (enforced by a Content-Security-Policy).
@@ -30,6 +30,8 @@ npm test        # rebuild, then 33 placement + 6 reply-date + 19 backend checks
 npm run dev     # local preview at http://localhost:8080/survey/  (add ?kiosk=1 for kiosk mode)
 ```
 The local preview runs the real `apps-script/Code.gs` in a sandbox and prints emails instead of sending them.
+
+For the prior-coursework release, update the existing Apps Script deployment before publishing the new GitHub Pages form. The existing backend does not store the new names-only prior-coursework field. The new backend still accepts submissions from the previous form.
 
 ## Go live (about 20 minutes, all clicks)
 **1. Make the Sheet and the script**

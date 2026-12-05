@@ -41,7 +41,10 @@ assert(fam.body.includes('February 1, 2027') && /first look/i.test(fam.body) && 
 assert(fam.body.includes('https://www.wildewoodsecondaryschool.org/admissions')); assert(fam.htmlBody.includes('See admissions and how to apply')); ok('family confirmation links to official admissions in both formats');
 const rb = Reply.replyInfo({ replyByDate: '2026-12-14' });
 assert.equal(r.replyBy, rb.by); if (rb.by) assert(fam.body.includes('by Monday, December 14')); ok('reply-by date matches today’s rule (' + (rb.by || 'date passed') + ')');
-assert(!/transcript/i.test(fam.body + team.body)); ok('no mention of transcripts in emails');
+assert.match(fam.body, /include your student’s transcript with your application/i);
+assert.match(fam.htmlBody, /No transcript is needed for this survey/);
+assert.doesNotMatch(team.body, /transcript/i);
+ok('family email points to the application for transcripts; the survey does not collect them');
 
 for (const message of [team, fam]) {
   assert(message.htmlBody.includes('src="cid:wildewoodLogo"'));
@@ -69,6 +72,30 @@ r = gas.post('not json'); assert.equal(r.code, 'invalid');
 r = gas.post('x'.repeat(200000)); assert.equal(r.code, 'invalid');
 const multi = recFor(10); multi.years.push({ grade: 9, is_current_year: false, subjects: [], extra_classes: [] });
 assert.equal(gas.post({ record: multi }).code, 'invalid'); ok('invalid, oversized, and old multi-year payloads are rejected kindly');
+
+const priorGas = createGas();
+const withPrior = recFor(11, {prior_coursework:[
+  {grade:10,courses:['Biology',' Chemistry ','Biology'],grade_value:'A'},
+  {grade:9,courses:['English 9','Ceramics <advanced>'],transcript:'do not store'}
+]});
+const priorReply = priorGas.post({record:withPrior});
+assert.equal(priorReply.ok,true);
+const priorRow = priorGas.state.rows[1];
+assert.deepEqual(JSON.parse(priorRow[H('Full record (JSON)')]).prior_coursework,[
+  {grade:9,courses:['English 9','Ceramics <advanced>']},{grade:10,courses:['Biology','Chemistry']}
+]);
+assert.match(priorRow[H('This year’s classes (self-reported)')],/Grade 9: English 9, Ceramics <advanced>/);
+assert.match(priorGas.state.emails[0].htmlBody,/Ceramics &lt;advanced&gt;/);
+assert.doesNotMatch(priorGas.state.emails[1].body,/Ceramics/);
+assert.deepEqual(priorReply.preview, priorGas.post({record:recFor(11)}).preview);
+for (const [g, Coursework] of [
+  [9,[{grade:8,courses:['Biology']}]],
+  [10,[{grade:10,courses:['Biology']}]],
+  [11,[{grade:9,courses:['Biology']},{grade:9,courses:['Chemistry']}]],
+  [11,[{grade:9,courses:[{course:'Biology',grade:'A'}]}]],
+  [11,[{grade:9,courses:['x'.repeat(121)]}]]
+]) assert.equal(priorGas.post({record:recFor(g,{prior_coursework:Coursework})}).code,'invalid');
+ok('names-only prior courses are saved and shown to staff, with no grade, transcript, or placement changes');
 
 // 5. Every grade
 for (const g of [8, 9, 10, 11]) { const x = gas.post({ record: recFor(g) }); assert.equal(x.ok, true, 'grade ' + g); assert.equal(x.preview.entering_grade, g + 1); }

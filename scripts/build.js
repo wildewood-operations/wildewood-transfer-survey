@@ -44,7 +44,8 @@ const extraCss = `
 .preview small{color:var(--body)}
 `;
 
-const head = title => `<!DOCTYPE html>
+const priorCss = `textarea[data-bind="priorOther"]{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid var(--line,#ccd6cc);border-radius:8px;font:inherit;color:var(--body);background:var(--card,#fff);resize:vertical}`;
+const head = (title, addedCss = '') => `<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
@@ -56,11 +57,11 @@ const head = title => `<!DOCTYPE html>
 <style>
 ${fonts.join('\n')}
 
-${css}${extraCss}</style>
+${css}${extraCss}${addedCss}</style>
 </head>`;
 
 // ---- Survey ---------------------------------------------------------------------------
-write('docs/survey/index.html', `${head('Where does your student fit? | Wildewood Secondary School')}
+write('docs/survey/index.html', `${head('Where does your student fit? | Wildewood Secondary School', priorCss)}
 <body>
 <header>
   ${logo}

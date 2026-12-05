@@ -39,14 +39,35 @@ fetch('schools.json', { credentials: 'omit' }).then(r => r.ok ? r.json() : null)
 }).catch(() => {});
 function schoolGroups() { return Object.assign({}, SCHOOLS[st.grade === 8 ? 'middle' : 'high'], { "Other": OTHER_SCHOOLS }); }
 
-const fresh = () => ({ grade: null, years: {}, school: null, schoolOther: "",
+const fresh = () => ({ grade: null, years: {}, prior: {}, school: null, schoolOther: "",
   c: { parent: "", email: "", phone: "", student: "" }, consent: false, step: 0, activeSubject: null, sending: false, done: false });
 let st = fresh();
 const app = document.getElementById('app');
 const esc = t => String(t ?? "").replace(/[&<>"]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
 
 function yearsList() { return st.grade === null ? [] : [{ g: st.grade, current: true }]; }
-function steps() { return ["grade", ...yearsList().map(y => "year:" + y.g), "school", "contact", "review"]; }
+function priorGrades() { return st.grade >= 10 ? Array.from({length: st.grade - 9}, (_, i) => 9 + i) : []; }
+function steps() { return ["grade", ...yearsList().map(y => "year:" + y.g), ...priorGrades().map(g => "prior:" + g), "school", "contact", "review"]; }
+const ADMISSIONS_URL = 'https://www.wildewoodsecondaryschool.org/admissions';
+function transcriptNote() {
+  return `<p class="hint">Please include your student’s transcript with the <a href="${ADMISSIONS_URL}" target="_blank" rel="noopener noreferrer">Wildewood application</a>. No transcript is needed for this survey.</p>`;
+}
+function priorYear(g) { return st.prior[g] ||= { choices: [], other: '' }; }
+function otherPrior(g) { return priorYear(g).other.split(/\r?\n/).map(n => n.trim()).filter(Boolean); }
+function priorCourses(g) { return [...new Set([...priorYear(g).choices, ...otherPrior(g)])]; }
+function priorBlock(g) {
+  const y = priorYear(g);
+  let h = `<h2>What classes did your student take in grade ${g}?</h2>
+    <p class="lede">Select all that apply. Just the course names are enough. If you’re not sure, leave this blank and continue.</p>`;
+  for (const [s, choices] of Object.entries(SUBJECTS)) {
+    const opts = s === 'English' ? choices.filter(c => c === 'English ' + g || isAP(c)) : choices;
+    const labels = s === 'World language' ? opts.flatMap(c => [c, ...LANG_LEVELS.map((_, i) => c + ' ' + ['I','II','III','IV','V'][i])]) : opts;
+    h += `<div class="subj"><h3>${s}</h3><div class="chips">` + labels.map(c =>
+      chipH(y.choices.includes(c), `data-act="priorcourse" data-g="${g}" data-v="${esc(c)}"`, esc(c))).join('') + '</div></div>';
+  }
+  return h + `<label class="f" for="prior-other-${g}">Other courses or electives (optional)</label>
+    <textarea id="prior-other-${g}" rows="3" maxlength="2400" data-bind="priorOther" data-g="${g}" placeholder="One course name per line">${esc(y.other)}</textarea>`;
+}
 function yr(g) { if (!st.years[g]) st.years[g] = { subj: {}, extras: [] }; return st.years[g]; }
 function sub(g, s) { const y = yr(g); if (!y.subj[s]) y.subj[s] = {}; return y.subj[s]; }
 const subjectNames = Object.keys(SUBJECTS);
@@ -83,6 +104,8 @@ function render(anim) {
       yr(g).extras.forEach((e, i) => { h += extraBlock(g, i, e, cur); });
       h += `<button class="linkbtn" data-act="addextra" data-g="${g}">+ Add another class (elective, arts, or anything else)</button>`;
     }
+  } else if (k.startsWith("prior:")) {
+    h = priorBlock(+k.split(':')[1]);
   } else if (k === "school") {
     h = `<h2>Where does your student go now?</h2><p class="lede">So we know who we’ll coordinate with about records and placement.</p>`;
     for (const [grp, list] of Object.entries(schoolGroups())) {
@@ -117,12 +140,18 @@ function render(anim) {
       Y.extras.forEach(e => { if (e.name) rows.push(['Other', esc(e.name), e.level || '', e.grade || '']); });
       h += `<h3>Grade ${y.g}${y.current ? ' (this year)' : ''}</h3>` + (rows.length ? `<div class="scroll"><table><tr><th>Subject</th><th>Class</th><th>Level</th><th>Grade so far</th></tr>` + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('') + `</table></div>` : `<p>No classes added.</p>`);
     }
+    for (const g of priorGrades()) {
+      const courses = priorCourses(g);
+      h += `<h3>Grade ${g} (past courses)</h3>` + (courses.length
+        ? '<ul>' + courses.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul>'
+        : '<p>No past courses listed.</p>');
+    }
     h += `<h3>Everything else</h3><div class="scroll"><table>
       <tr><td>Current school</td><td>${esc(st.school === "Another school" ? st.schoolOther : st.school) || '—'}</td></tr>
       <tr><td>Student</td><td>${esc(st.c.student)}</td></tr>
       <tr><td>Parent or guardian</td><td>${esc(st.c.parent)}<br>${esc(st.c.email)}${st.c.phone ? '<br>' + esc(st.c.phone) : ''}</td></tr></table></div></div>`;
     // The first look is calculated right here in the browser, so families see it before sending.
-    h += previewHtml(localPreview(), st.c.student.trim().split(/\s+/)[0] || 'your student');
+    h += transcriptNote() + previewHtml(localPreview(), st.c.student.trim().split(/\s+/)[0] || 'your student');
   }
   if (!k.startsWith("year:")) h += `<div class="err" id="err" role="alert"></div>`;
   if (k === "review" || k === "contact") h += `<p class="legal">Wildewood Secondary School admits students of any race, color, and national or ethnic origin.</p>`;
@@ -179,7 +208,6 @@ function complete(o, s) {
   if (o.unknown) return true;
   if (s === "History" && st.grade >= 9 && o.historyYears === undefined) return false;
   const d = doneOpts(s, o), answered = !d || o.doneAnswered;
-  if (asksPastPrecalc(s, o) && !o.precalcGrade) return false;
   if (o.skip) return answered;
   if (o.course === "Other" && !(o.other || "").trim()) return false;
   return !!(o.course && (s === "World language" ? o.lvl : true) && o.level && o.grade) && answered;
@@ -196,11 +224,6 @@ function historyYearsBlock(g) {
       chipH(value === n, `data-act="historyyears" data-g="${g}" data-s="History" data-v="${n}"`, label)).join('') + '</div>';
 }
 
-function asksPastPrecalc(s, o) {
-  return s === "Math" && (o.done || []).includes("Pre-Calculus") &&
-    (o.skip || !/^(?:AP )?Calculus(?: (?:AB|BC))?$/i.test(o.course === "Other" ? o.other || "" : o.course || ""));
-}
-
 function doneBlock(g, s, o, d) {
   const at = `data-g="${g}" data-s="${s}"`, picked = o.done || [], single = d.opts.length === 1;
   let h = `<div class="q">${d.q}</div><div class="chips">` +
@@ -211,11 +234,6 @@ function doneBlock(g, s, o, d) {
     ? `<p class="hint">This helps us suggest the next history class based on what your student has already completed.</p>`
     : s === "English" ? `<p class="hint">This helps us avoid suggesting a class your student has already taken.</p>`
     : `<p class="hint">This helps us pick the right next class, since these can be taken in any order.</p>`;
-  if (asksPastPrecalc(s, o)) {
-    h += '<div class="q">What grade did your student earn in Pre-Calculus?</div><div class="chips">' +
-      GRADES.concat(["Different scale", "Not sure"]).map(x =>
-        chipH(o.precalcGrade === x, `data-act="pastprecalc" ${at} data-v="${x}"`, x)).join('') + '</div>';
-  }
   return h;
 }
 
@@ -223,7 +241,6 @@ function subjectSummary(g, s) {
   const o = sub(g, s);
   const lvl = isAP(o.course) || !o.level ? '' : ` · ${esc(o.level)}`;  // AP courses: don't repeat "AP · AP"
   let txt = o.unknown ? 'Not sure' : o.skip ? 'Not taken' : `${courseLabel(o)}${lvl} · ${esc(o.grade)}`;
-  if (asksPastPrecalc(s, o)) txt += ` · Pre-Calculus grade: ${esc(o.precalcGrade)}`;
   if (o.done && o.done.length) txt += ` · also finished ${o.done.map(esc).join(', ')}`;
   else if (o.doneUnknown) txt += ' · past classes not sure';
   return `<div class="subj done"><div class="summary"><span><strong style="color:var(--head)">${s}</strong><br>${txt}</span><button class="linkbtn" aria-label="Edit ${s}" data-act="edit" data-g="${g}" data-s="${s}">Edit</button></div></div>`;
@@ -288,14 +305,17 @@ app.addEventListener('click', e => {
   if (a === "again") { reset(); return; }
   if (a === "grade") { setGrade(+v); }
   if (a === "historyyears") { sub(g, s).historyYears = v === 'unknown' ? v : +v; }
-  if (a === "pastprecalc") { sub(g, s).precalcGrade = v; }
+  if (a === "priorcourse") {
+    const list = priorYear(g).choices, i = list.indexOf(v);
+    if (i < 0) list.push(v); else list.splice(i, 1);
+  }
   if (a === "course") {
     const o = sub(g, s); o.skip = false; o.unknown = false;
     if (o.course !== v) { o.course = v; o.level = isAP(v) ? "AP" : null; o.levelAuto = false; o.grade = null; o.lvl = null; o.other = ""; const d = doneOpts(s, o); o.done = d ? (o.done || []).filter(c => d.opts.includes(c)) : []; o.doneAnswered = o.done.length > 0; o.doneUnknown = false; }
   }
   if (a === "skip") {
     const o = sub(g, s);
-    if (!o.skip) st.years[g].subj[s] = { skip: true, historyYears: o.historyYears, done: o.done || [], doneAnswered: !!(o.done || []).length, precalcGrade: o.precalcGrade };
+    if (!o.skip) st.years[g].subj[s] = { skip: true, historyYears: o.historyYears, done: o.done || [], doneAnswered: !!(o.done || []).length };
   }
   if (a === "unknown") st.years[g].subj[s] = { unknown: true };
   if (a === "done") {
@@ -324,6 +344,7 @@ app.addEventListener('click', e => {
 app.addEventListener('input', e => {
   const t = e.target, k = t.dataset.bind; if (!k) return;
   if (k === "schoolOther") st.schoolOther = t.value;
+  else if (k === "priorOther") priorYear(t.dataset.g).other = t.value;
   else if (k.startsWith("c.")) st.c[k.slice(2)] = t.value;
   else if (k === "other") { const o = sub(t.dataset.g, t.dataset.s); o.other = t.value; autoLevel(o, t.value); }
   else if (k === "extra") { const x = yr(t.dataset.g).extras[+t.dataset.i], had = !!x.name.trim(); x.name = t.value; autoLevel(x, t.value); if (had !== !!x.name.trim()) renderKeep(); }
@@ -340,6 +361,7 @@ function setGrade(nv) {
     st.activeSubject = null;
   }
   st.grade = nv;
+  for (const g of Object.keys(st.prior)) if (!priorGrades().includes(+g)) delete st.prior[g];
   // Switching between 8th grade and high school changes the school list; drop a choice that no longer applies.
   if (st.school && !Object.values(schoolGroups()).some(l => l.includes(st.school))) { st.school = null; st.schoolOther = ""; }
 }
@@ -361,7 +383,6 @@ function subjectError(g, s) {
   if (!o.skip && s === "World language" && !o.lvl) return 'Please choose the language level or “I’m not sure”.';
   if (!o.skip && (!o.level || !o.grade)) return `Please finish the course level and grade for ${s}. It’s okay to say you’re not sure.`;
   if (doneOpts(s, o) && !o.doneAnswered) return `Please answer the past classes question for ${s}. It’s okay to say you’re not sure.`;
-  if (asksPastPrecalc(s, o) && !o.precalcGrade) return 'Please answer the Pre-Calculus grade question. It’s okay to say you’re not sure.';
   return 'Please answer the history credit question. It’s okay to say you’re not sure.';
 }
 
@@ -369,6 +390,10 @@ document.getElementById('next').addEventListener('click', () => {
   if (st.sending) return;
   const k = steps()[st.step];
   if (k === "grade" && st.grade === null) return err("Pick your student’s current grade to continue.");
+  if (k.startsWith("prior:")) {
+    const courses = priorCourses(+k.split(':')[1]);
+    if (courses.length > 60 || courses.some(c => c.length > 120)) return err('Please enter up to 60 classes, with each course name under 120 characters.');
+  }
   if (k === "school" && !st.school) return err("Pick your student’s current school, or choose Something else.");
   if (k === "contact") {
     if (!st.c.student.trim() || !st.c.parent.trim()) return err("Please add your student’s name and your name.");
@@ -412,7 +437,6 @@ function buildRecord() {
       const o = Y.subj[s]; if (!o || o.unknown) continue; // An unknown subject is not a claim that it wasn't taken.
       const facts = {};
       if (s === "History" && y.g >= 9) facts.history_years = o.historyYears ?? null;
-      if (asksPastPrecalc(s, o)) facts.completed_precalculus_grade = o.precalcGrade === "Not sure" ? "Not yet" : (o.precalcGrade || null);
       if (s === "History" && o.historyYears !== undefined && !o.course && !o.skip) {
         subjects.push({ subject: s, completed_courses: [], not_taken: true, ...facts });
         continue;
@@ -425,8 +449,10 @@ function buildRecord() {
     return { grade: y.g, is_current_year: y.current, subjects, extra_classes };
   });
   const other = st.school === "Another school";
+  const prior = priorGrades().map(g => ({ grade: g, courses: priorCourses(g) })).filter(y => y.courses.length);
   return {
     current_grade: st.grade, years,
+    ...(prior.length ? { prior_coursework: prior } : {}),
     current_school: { name: st.school, other_name: other ? (st.schoolOther.trim() || null) : null },
     student_name: st.c.student.trim(), parent_name: st.c.parent.trim(), parent_email: st.c.email.trim(),
     parent_phone: st.c.phone.trim(), consent: st.consent === true
@@ -479,6 +505,7 @@ function showThanks(body) {
     <p class="lede">We received ${esc(kid)}’s information. A member of the Wildewood team will review it and email you a placement preview.${when}</p>
     ${previewHtml((body && body.preview) || localPreview(), kid)}
     <p class="lede" style="margin-top:22px">A confirmation, with this first look, is on its way to your inbox. In the meantime, applications for our founding class are due <strong>February 1, 2027</strong>.</p>
+    ${transcriptNote()}
     <button class="btn" data-act="again" style="margin-top:8px">Tell us about another student</button></div>`;
   window.scrollTo(0, 0);
   if (KIOSK) setTimeout(() => { if (st.done) reset(); }, THANKYOU_RESET_MS);

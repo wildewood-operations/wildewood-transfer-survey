@@ -127,11 +127,18 @@ function classesText_(rec) {
   return lines.join('\n');
 }
 
+function priorText_(rec) {
+  return (rec.prior_coursework || []).map(function (y) {
+    return 'Grade ' + y.grade + ': ' + y.courses.map(oneLine_).join(', ');
+  }).join('\n');
+}
+
 function rowFor_(rec, emails) {
   var pv = rec.placement_preview;
   return [new Date(rec.submitted_at), cell_(rec.student_name), cell_(rec.parent_name), cell_(rec.parent_email), cell_(rec.parent_phone || ''),
     rec.current_grade, rec.current_grade + 1, cell_(schoolName_(rec)), pv.needs_review ? 'Yes' : 'No',
-    cell_(firstLookText_(pv)), cell_(classesText_(rec)), emails, rec.id, cell_(JSON.stringify(rec))];
+    cell_(firstLookText_(pv)), cell_(classesText_(rec) + (rec.prior_coursework ? '\n\nPast courses (names only):\n' + priorText_(rec) : '')),
+    emails, rec.id, cell_(JSON.stringify(rec))];
 }
 
 // ---- Email -----------------------------------------------------------------------------
@@ -170,6 +177,7 @@ function familyEmail_(rec) {
   var pv = rec.placement_preview;
   var next = 'Our team will review what you shared and follow up to confirm placement. ' + replyLine_();
   var apply = 'Applications for our founding class are due ' + SETTINGS.APPLICATION_DEADLINE + '.';
+  var transcript = 'Please include your student’s transcript with your application. No transcript is needed for this survey.';
   var intro = 'Here’s a first look at what grade ' + pv.entering_grade + ' could look like for ' + kid + '. These are suggestions, not final placements.';
   function shareNote(i) { return i.note && (i.label === 'Optional elective' || i.label === 'We’ll plan the next English course'); }
   var lines = pv.items.map(function (i) { return '  • ' + i.subject + ': ' + i.label + (shareNote(i) ? ' — ' + oneLine_(i.note) : i.review ? ' (we’ll confirm together)' : ''); });
@@ -185,7 +193,7 @@ function familyEmail_(rec) {
     '<table aria-label="Suggested courses" width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse">' + rows + '</table>' +
     '<p style="margin:11px 0 18px;font-size:13px"><strong>Also:</strong> ' + esc_(pv.also.join('; ')) + '</p>' +
     emailHeading_('What happens next') +
-    '<p style="margin:0 0 12px">' + esc_(next) + '</p><p style="margin:0 0 10px;font-size:13px">' + esc_(apply) + '</p>' +
+    '<p style="margin:0 0 12px">' + esc_(next) + '</p><p style="margin:0 0 10px;font-size:13px">' + esc_(apply + ' ' + transcript) + '</p>' +
     emailButton_('See admissions and how to apply', SETTINGS.ADMISSIONS_URL));
   return {
     to: rec.parent_email,
@@ -195,7 +203,7 @@ function familyEmail_(rec) {
     subject: 'We received your information | Wildewood Secondary School',
     body: 'Thanks, ' + first + '!\n\nWe received your transfer survey. ' + intro + '\n\nYour student’s first look:\n' +
       lines.join('\n') + '\n  • Also: ' + pv.also.join('; ') + '\n\nWhat happens next\n' + next +
-      '\n\n' + apply + '\nSee admissions and how to apply: ' + SETTINGS.ADMISSIONS_URL +
+      '\n\n' + apply + '\n' + transcript + '\nSee admissions and how to apply: ' + SETTINGS.ADMISSIONS_URL +
       '\n\nWildewood Secondary School · Norwood, MA',
     htmlBody: html,
     inlineImages: emailLogo_()
@@ -206,6 +214,7 @@ function ownerEmail_(rec, sheet, row, to) {
   var pv = rec.placement_preview;
   // Opens the exact row. Only people the Sheet is shared with can open it; no personal data in the link.
   var link = sheet.getParent().getUrl() + '#gid=' + sheet.getSheetId() + '&range=A' + row;
+  var prior = priorText_(rec);
   var lines = [
     'Student: ' + oneLine_(rec.student_name),
     'Applying for grade: ' + (rec.current_grade + 1) + ' (currently grade ' + rec.current_grade + ')',
@@ -215,7 +224,9 @@ function ownerEmail_(rec, sheet, row, to) {
     '',
     'First look shown to the family (grade ' + pv.entering_grade + ')' + (pv.needs_review ? ' - NEEDS REVIEW' : '') + ':'
   ].concat(pv.items.map(function (i) { return '  ' + (i.review ? '[review] ' : '') + i.subject + ': ' + oneLine_(i.label) + (i.note ? ' (' + oneLine_(i.note) + ')' : ''); }))
-   .concat(['', 'This year’s classes (self-reported):', classesText_(rec), '', 'Open the row: ' + link]);
+   .concat(['', 'This year’s classes (self-reported):', classesText_(rec)])
+   .concat(prior ? ['', 'Past courses (names only):', prior] : [])
+   .concat(['', 'Open the row: ' + link]);
   var detailRows = lines.slice(0, 5).map(function (value) {
     var separator = value.indexOf(': ');
     return '<tr><th scope="row" align="left" style="padding:6px 10px 6px 0;color:#315846;font-weight:600;font-size:13px;vertical-align:top">' +
@@ -239,6 +250,7 @@ function ownerEmail_(rec, sheet, row, to) {
     '<ul style="font-size:13px;margin:0 0 14px;padding-left:19px">' + courseRows + '</ul>' +
     emailHeading_('Current classes, self-reported') +
     (submittedCourses ? '<ul style="font-size:13px;margin:0 0 15px;padding-left:19px">' + submittedCourses + '</ul>' : '<p style="margin:0 0 15px">None listed.</p>') +
+    (prior ? emailHeading_('Past courses, names only') + '<p style="font-size:13px;margin:0 0 15px">' + esc_(prior).replace(/\n/g, '<br>') + '</p>' : '') +
     emailButton_('Open submission in Google Sheets', link) +
     '<p style="font-size:12px;color:#59635d;margin:8px 0 0">Requires access to the private submissions Sheet.</p>');
   return {
